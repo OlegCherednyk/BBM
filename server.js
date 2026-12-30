@@ -16,6 +16,8 @@ import {
   rollbackVisitsForOccurrence,
 } from "./students-api.js";
 import { parsePlaceRiverBank, runDailyTeacherDigests, runWeeklyTeacherStatsDigests, runMonthlyTeacherStatsDigests, teacherMatchesBank, getCompletedWeekRangeKyiv } from "./admin-notifications.js";
+import { createRequireAdmin } from "./admin-auth.js";
+import { mountPublicStatic } from "./public-static.js";
 import { applyVisitDiscount, discountForStudent, normalizeDiscount } from "./lesson-discount.js";
 import {
   handleWayforpayNotification,
@@ -223,7 +225,9 @@ function resolveGroupVoteChatIdForLessonPlace(riverBankRaw) {
 app.use("/api/wayforpay/service", express.raw({ type: () => true, limit: "1mb" }));
 app.use(["/open-day/return", "/open-day/paid.html", "/open-day/declined.html"], express.raw({ type: () => true, limit: "1mb" }));
 app.use(express.json());
-app.use(express.static("."));
+mountPublicStatic(app, __dirname);
+app.use("/api/admin", createRequireAdmin(supabaseAdmin));
+app.use("/api/telegram", createRequireAdmin(supabaseAdmin));
 
 function sendOpenDayReturnPage(file) {
   return (_req, res) => {
@@ -5164,6 +5168,8 @@ app.post("/api/signup", async (req, res) => {
   }
 });
 
+registerStudentRoutes(app, supabaseAdmin);
+
 app.use((err, req, res, next) => {
   if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
     return res.status(400).json({ ok: false, error: "Invalid JSON body." });
@@ -5628,8 +5634,6 @@ startDailyLessonVoteCron({
   runMonthlyTeacherStatsDigests: () =>
     runMonthlyTeacherStatsDigests(supabaseAdmin, bot, computeTeacherLessonsJournal, computeMonthlyDigestOverall),
 });
-
-registerStudentRoutes(app, supabaseAdmin);
 
 if (supabaseAdmin) {
   backfillStudentsFromSkipVotes(supabaseAdmin)
