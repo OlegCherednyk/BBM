@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
 import { getSupabaseConfig } from "./runtime-supabase-config.js";
+import { adminFetch } from "./admin-api.js";
 import { buildSubscriptionPatchBody, resolveUsedVisitsForPatch } from "../../subscription-utils.js";
 
 function el(id) {
@@ -25,7 +26,7 @@ function syncSelectUi(selectEl) {
 }
 
 async function fetchJson(path, opts = {}) {
-  const res = await fetch(`${apiBase()}${path}`, {
+  const res = await adminFetch(`${apiBase()}${path}`, {
     ...opts,
     headers: { "Content-Type": "application/json", ...opts.headers },
   });

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
 import { getSupabaseConfig } from "./runtime-supabase-config.js";
+import { adminFetch } from "./admin-api.js";
 import { mountPageViews } from "./stats-views.js";
 import { mountPayoutChart } from "./stats-payout.js";
 import { mountStatsRange } from "./stats-range.js";
@@ -407,7 +408,7 @@ let onLessonEditSaved = null;
 let lessonEditModalWired = false;
 
 async function fetchAdminJson(path, opts = {}) {
-  const res = await fetch(path, {
+  const res = await adminFetch(path, {
     ...opts,
     headers: { "Content-Type": "application/json", ...opts.headers },
   });
@@ -1443,7 +1444,7 @@ async function renderLessonsPanel() {
             /** @type {{ ok?: boolean, error?: string, rolledBackVisits?: number }} */
             let body = {};
             try {
-              const res = await fetch("/api/admin/lessons/delete", {
+              const res = await adminFetch("/api/admin/lessons/delete", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ lesson_id: row.id }),
@@ -1719,7 +1720,7 @@ function ensureVotesConductModalWired() {
     if (saveBtn) saveBtn.disabled = true;
     clearDashMessages();
     try {
-      const res = await fetch("/api/admin/lesson-votes/conduct", {
+      const res = await adminFetch("/api/admin/lesson-votes/conduct", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ occurrence_id: vote.id, teacher_id: selectedTeacherId }),
@@ -1741,7 +1742,7 @@ function ensureVotesConductModalWired() {
 }
 
 async function fetchOpenLessonVotes() {
-  const res = await fetch("/api/admin/lesson-votes/open");
+  const res = await adminFetch("/api/admin/lesson-votes/open");
   if (!res.ok) {
     return { ok: false, error: `Помилка ${res.status}`, rows: [] };
   }
@@ -1794,7 +1795,7 @@ async function renderOpenLessonVotesList(openVotesRoot, openVotes, refresh) {
             closeBtn.disabled = true;
             clearDashMessages();
             try {
-              const res = await fetch("/api/telegram/lesson-votes/close", {
+              const res = await adminFetch("/api/telegram/lesson-votes/close", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ occurrence_id: vote.id }),
@@ -1854,7 +1855,7 @@ function ensureVotesBatchVoteWired() {
     clearDashMessages();
     btn.disabled = true;
     try {
-      const res = await fetch("/api/telegram/teachers/vote", {
+      const res = await adminFetch("/api/telegram/teachers/vote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -3308,7 +3309,7 @@ async function openStatsTeacherJournalModal({ teacherId, teacherName }) {
   if (toInput) params.set("to", toInput);
 
   try {
-    const res = await fetch(`/api/admin/stats/teacher-lessons?${params.toString()}`);
+    const res = await adminFetch(`/api/admin/stats/teacher-lessons?${params.toString()}`);
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) {
       throw new Error(json.error || `Помилка ${res.status}`);
@@ -3391,7 +3392,7 @@ async function renderStatsDashboard() {
   /** @type {{ ok?: boolean, error?: string, summary?: { totalLessons: number, totalScheduledLessons?: number | null, totalPeople: number, totalNetAfterRent: number, totalSmm: number }, teachers?: Array<{ name: string, lessonsCount: number, peopleCount: number, revenue: number, rent: number, smm: number, payout: number }> }} */
   let json;
   try {
-    const res = await fetch(`/api/admin/stats?${params.toString()}`);
+    const res = await adminFetch(`/api/admin/stats?${params.toString()}`);
     json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) {
       const msg = json.error || `Помилка ${res.status}`;
@@ -3434,7 +3435,7 @@ async function renderPageViewsPanel(fromInput, toInput) {
     const params = new URLSearchParams();
     if (fromInput) params.set("from", fromInput);
     if (toInput) params.set("to", toInput);
-    const res = await fetch(`/api/admin/stats/views?${params.toString()}`);
+    const res = await adminFetch(`/api/admin/stats/views?${params.toString()}`);
     const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) throw new Error(json.error || "Не вдалося порахувати перегляди.");
     mountPageViews({ totals, canvas, legend, summary: json });
