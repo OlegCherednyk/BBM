@@ -478,18 +478,28 @@ input[type="text"], input[type="tel"] {
   border-radius: 14px;
   background: #fffaf6;
 }
-.price-pack strong {
+.price-pack strong, .price-pack__per {
   font-family: "Martian Mono", monospace;
   font-stretch: 75%;
   white-space: nowrap;
 }
-.price-pack strong {
+.price-pack__buycol {
   grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+}
+.price-pack strong {
+  width: max-content;
+  align-self: end;
   font-size: 18px;
   font-weight: 700;
   line-height: 1;
+  text-align: right;
 }
 .price-pack.is-best { background: #fff1ea; border-color: #70872c; padding-top: 16px; }
 .price-pack__title {
@@ -509,6 +519,7 @@ input[type="text"], input[type="tel"] {
   gap: 6px;
   min-width: 0;
 }
+.price-pack__per { color: var(--muted); font-size: 12px; }
 .price-pack__note {
   margin: 0;
   min-width: 0;
@@ -546,13 +557,11 @@ input[type="text"], input[type="tel"] {
 }
 .price-buy {
   position: relative;
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
+  width: 100%;
   height: 32px;
-  padding: 6px 14px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--brown);
   color: var(--cream);
   font-size: 14px;

@@ -197,12 +197,16 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /price-pill/);
     assert.match(js, /Купити/);
     assert.match(js, /price-best-tag/);
-    assert.doesNotMatch(js, /\/ практика/);
+    assert.match(js, /\/ практика/);
+    assert.match(js, /price-pack__buycol/);
     assert.doesNotMatch(js, /price-buy--best/);
     assert.match(js, /function startPurchase\(/);
     assert.match(css, /\.price-buy \{[^}]*height:\s*32px/s);
+    assert.match(css, /\.price-buy \{[^}]*width:\s*100%/s);
+    assert.match(css, /\.price-buy \{[^}]*border-radius:\s*4px/s);
     assert.match(css, /\.price-buy \{[^}]*background:\s*var\(--brown\)/s);
     assert.match(css, /\.price-buy \{[^}]*color:\s*var\(--cream\)/s);
+    assert.match(css, /\.price-pack__buycol \{[^}]*width:\s*max-content/s);
     assert.match(css, /\.price-buy::before/);
     assert.match(css, /\.price-best-tag/);
     assert.match(js, /Онлайн-оплата з’явиться скоро\. Зараз оплата в студії перед практикою\./);

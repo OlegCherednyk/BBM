@@ -527,9 +527,11 @@ function renderPriceOffer(row, detail) {
   return `<li class="price-pack${row.bestValue ? " is-best" : ""}">
     ${row.bestValue ? `<span class="price-best-tag">Найвигідніше</span>` : ""}
     <p class="price-pack__title">${row.title}</p>
-    <strong>${formatUah(row.amount)}</strong>
     <div class="price-pack__meta">${detail}</div>
-    ${priceBuyButton(row)}
+    <div class="price-pack__buycol">
+      <strong>${formatUah(row.amount)}</strong>
+      ${priceBuyButton(row)}
+    </div>
   </li>`;
 }
 
@@ -572,9 +574,10 @@ function renderPrices() {
       <ul class="price-pack-list">
         ${packages
           .map((row) => {
+            const per = row.perPractice != null ? `<span class="price-pack__per">${formatUah(row.perPractice)} / практика</span>` : "";
             const discount = row.discountPct != null ? `<span class="price-pill">−${row.discountPct}%</span>` : "";
             const note = row.included ? `<span class="price-pack__note">${row.included}</span>` : "";
-            return renderPriceOffer(row, `${discount}${note}`);
+            return renderPriceOffer(row, `${per}${discount}${note}`);
           })
           .join("")}
       </ul>
