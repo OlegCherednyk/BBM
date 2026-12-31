@@ -4,8 +4,12 @@ import { KYIV_TZ, listUpcomingSessions } from "./crm-sessions.js";
 import { loadPreferences } from "./crm-student-store.js";
 import { onlineWeightFromSettings } from "./crm-booking.js";
 import { collectCrmTesters, studentMatchesTester } from "./crm-testers.js";
-
-const DAY_SHORT = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+import {
+  formatWeeklyPromptHtml,
+  htmlOptions,
+  sessionBankKey,
+  weeklyPromptKeyboard,
+} from "./crm-student-copy.js";
 
 export function shouldRunWeeklyPrompt({ nowKyiv, weekday = 0, time = "12:00" }) {
   const [hour, minute] = String(time).split(":").map((part) => Number(part));
@@ -20,18 +24,6 @@ export function shouldRunMondayReminder({ nowKyiv, time = "09:00" }) {
 
 function periodKey(nowKyiv) {
   return nowKyiv.startOf("week").toISODate();
-}
-
-function formatSessionLine(session) {
-  const starts = DateTime.fromISO(session.starts_at, { zone: "utc" }).setZone(KYIV_TZ);
-  const day = DAY_SHORT[starts.weekday % 7];
-  return `${day} ${starts.toFormat("dd.LL HH:mm")} · ${session.lessonType?.name || "Практика"} · вільно ${session.free}/${session.capacity}`;
-}
-
-function sessionBank(session) {
-  if (session.slot?.river_bank) return session.slot.river_bank;
-  const raw = `${session.place?.river_bank || ""}`.toLowerCase();
-  return raw.includes("лів") ? "left" : "right";
 }
 
 async function alreadySent(supabase, { kind, studentId, period }) {
@@ -52,25 +44,6 @@ async function markSent(supabase, { kind, studentId, period }) {
     period_key: period,
     sent_at: new Date().toISOString(),
   });
-}
-
-function promptKeyboard(sessions) {
-  const rows = [];
-  for (const session of sessions.slice(0, 12)) {
-    const line = [
-      { text: "Буду", callback_data: `crm:week:${session.id}:will` },
-      { text: "Не цього разу", callback_data: `crm:week:${session.id}:skip` },
-    ];
-    rows.push([{ text: formatSessionLine(session), callback_data: `crm:book:${session.id}` }]);
-    const actions = [...line];
-    if (session.lessonType?.online_allowed) {
-      actions.splice(1, 0, { text: "Онлайн", callback_data: `crm:week:${session.id}:online` });
-    }
-    actions.splice(1, 0, { text: "Інший формат", callback_data: `crm:week:${session.id}:other` });
-    rows.push(actions);
-  }
-  rows.push([{ text: "Як минулого тижня", callback_data: "crm:sameweek" }]);
-  return { inline_keyboard: rows };
 }
 
 export async function sendWeeklyPrompts({
@@ -129,24 +102,20 @@ export async function sendWeeklyPrompts({
     const banks = prefs.banks?.length ? prefs.banks : ["right", "left"];
     const directions = prefs.direction_ids || [];
     const mine = sessions.filter((session) => {
-      if (!banks.includes(sessionBank(session))) return false;
+      if (!banks.includes(sessionBankKey(session))) return false;
       if (directions.length && session.lesson_type_id && !directions.includes(session.lesson_type_id)) {
         return false;
       }
       return true;
     });
-    const lines = mine.length
-      ? mine.map((session) => formatSessionLine(session))
-      : ["Наступного тижня практик за твоїми налаштуваннями немає."];
-    const text = [
-      kind === "weekly_reminder"
-        ? "Нагадую: можна відмітити практики на тиждень."
-        : "Розклад на тиждень. Відміть, куди прийдеш:",
-      ...lines,
-    ].join("\n");
-    await telegram.sendMessage(student.telegram_user_id, text, {
-      reply_markup: promptKeyboard(mine),
-    });
+    const text = formatWeeklyPromptHtml(mine, { kind, page: 0 });
+    await telegram.sendMessage(
+      student.telegram_user_id,
+      text,
+      htmlOptions({
+        reply_markup: weeklyPromptKeyboard(mine, { page: 0 }),
+      }),
+    );
     if (!skipDedup) {
       await markSent(supabase, { kind, studentId: student.id, period });
     }

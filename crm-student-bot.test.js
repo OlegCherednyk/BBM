@@ -30,7 +30,13 @@ function createCtx({
       replies.push({ text: body, extra });
       return { message_id: replies.length };
     },
-    async answerCbQuery() {},
+    async editMessageText(body, extra) {
+      replies.push({ text: body, extra, edited: true });
+      return { message_id: 7 };
+    },
+    async answerCbQuery(text) {
+      ctx.toast = text;
+    },
     telegram: {
       sent: [],
       async sendMessage(chatId, body, extra) {
@@ -104,12 +110,13 @@ describe("CRM student bot flag", () => {
 });
 
 describe("registration", () => {
-  it("asks for a name, then a contact, stores the start source and shows the six-button menu", async () => {
+  it("asks for a name, then a contact, stores the start source and shows the main menu", async () => {
     const { db, handlers } = setup();
     const start = createCtx({ text: "/start instagram_ads", startPayload: "instagram_ads" });
     await handlers.handleStart(start);
     assert.match(start.replies[0].text, /Вік/);
     assert.match(start.replies[0].text, /\/privacy|конфіденцій/);
+    assert.equal(start.replies[0].extra.parse_mode, "HTML");
 
     const name = createCtx({ text: "Олена Коваль" });
     await handlers.handleText(name);
@@ -197,7 +204,12 @@ describe("menu and booking", () => {
     const ctx = createCtx({ text: "Розклад" });
     await handlers.handleText(ctx);
     assert.match(ctx.replies[0].text, /Дбайливий flow/);
-    assert.match(ctx.replies[0].text, /вільн/i);
+    assert.match(ctx.replies[0].text, /місц|немає місць/i);
+    assert.match(ctx.replies[0].text, /<b>📅 Понеділок, /);
+    assert.equal(ctx.replies[0].text.includes(" · "), false);
+    assert.equal(ctx.replies[0].extra.parse_mode, "HTML");
+    const buttons = ctx.replies[0].extra.reply_markup.inline_keyboard.flat();
+    assert.ok(buttons.every((btn) => btn.text.length <= 25));
   });
 
   it("books a single visit as unpaid and shows the payment stub", async () => {
@@ -242,6 +254,7 @@ describe("menu and booking", () => {
     const ctx = createCtx({ text: "Мій абонемент" });
     await handlers.handleText(ctx);
     assert.match(ctx.replies[0].text, /7 з 8/);
+    assert.match(ctx.replies[0].text, /<b>Мій абонемент<\/b>/);
   });
 
   it("shows a payment stub from Оплатити", async () => {
@@ -249,6 +262,35 @@ describe("menu and booking", () => {
     const ctx = createCtx({ text: "Оплатити" });
     await handlers.handleText(ctx);
     assert.match(ctx.replies[0].text, /Оплата скоро/);
+  });
+
+  it("still routes old menu labels and does not message teachers", async () => {
+    const { db, handlers } = await registered();
+    db.tables.teachers.push({ id: "t-1", name: "Віка", chat_id: "555" });
+    const schedule = createCtx({ text: "Розклад" });
+    await handlers.handleText(schedule);
+    assert.match(schedule.replies[0].text, /Розклад/);
+
+    const removed = createCtx({ text: "Написати педагогиням" });
+    await handlers.handleText(removed);
+    assert.match(removed.replies[0].text, /прибрано/);
+    assert.equal(
+      removed.replies.some((row) => /перешлю|педагогин/i.test(row.text) && !/прибрано/.test(row.text)),
+      false,
+    );
+    assert.equal(removed.telegram.sent.length, 0);
+  });
+
+  it("opens weekly format choices only after a practice is picked", async () => {
+    const { db, handlers } = await registered();
+    await handlers.handleText(createCtx({ text: "Розклад" }));
+    const session = db.tables.practice_sessions[0];
+    const pick = createCtx({ callbackData: `crm:wpick:${session.id}` });
+    await handlers.handleCallback(pick);
+    const labels = pick.replies[0].extra.reply_markup.inline_keyboard.flat().map((btn) => btn.text);
+    assert.ok(labels.some((text) => /Буду/.test(text)));
+    assert.ok(labels.includes("Не цього разу"));
+    assert.equal(pick.replies[0].edited, true);
   });
 });
 
@@ -308,6 +350,10 @@ describe("weekly prompt", () => {
     assert.equal(second.sent, 0);
     assert.equal(telegram.sent.length, 1);
     assert.match(telegram.sent[0].text, /тиждень/i);
+    assert.equal(telegram.sent[0].extra.parse_mode, "HTML");
+    const labels = telegram.sent[0].extra.reply_markup.inline_keyboard.flat().map((btn) => btn.text);
+    assert.equal(labels.includes("Буду"), false);
+    assert.ok(telegram.sent[0].extra.reply_markup.inline_keyboard.flat().some((btn) => String(btn.callback_data).startsWith("crm:wpick:")));
   });
 
   it("does not send weekly prompts when the flag is off", async () => {
