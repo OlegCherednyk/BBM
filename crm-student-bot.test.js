@@ -205,7 +205,8 @@ describe("menu and booking", () => {
     await handlers.handleText(ctx);
     assert.match(ctx.replies[0].text, /Дбайливий flow/);
     assert.match(ctx.replies[0].text, /місц|немає місць/i);
-    assert.match(ctx.replies[0].text, /<b>Пн, /);
+    assert.match(ctx.replies[0].text, /<b>📅 Понеділок, /);
+    assert.equal(ctx.replies[0].text.includes(" · "), false);
     assert.equal(ctx.replies[0].extra.parse_mode, "HTML");
     const buttons = ctx.replies[0].extra.reply_markup.inline_keyboard.flat();
     assert.ok(buttons.every((btn) => btn.text.length <= 25));

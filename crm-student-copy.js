@@ -35,6 +35,7 @@ const MENU_ALIASES = {
 };
 
 const DAY_SHORT = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const DAY_FULL = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота"];
 
 const FORMAT_LABELS = {
   subscription: "абонемент",
@@ -97,7 +98,7 @@ export function sessionBankKey(session) {
 }
 
 export function sessionBankLabel(session) {
-  return sessionBankKey(session) === "left" ? "лівий" : "правий";
+  return sessionBankKey(session) === "left" ? "Лівий берег" : "Правий берег";
 }
 
 export function sessionDayKey(session) {
@@ -106,7 +107,7 @@ export function sessionDayKey(session) {
 
 export function sessionDayHeader(session) {
   const starts = sessionStart(session);
-  return `<b>${DAY_SHORT[starts.weekday % 7]}, ${starts.toFormat("dd.LL")}</b>`;
+  return `<b>📅 ${DAY_FULL[starts.weekday % 7]}, ${starts.toFormat("dd.LL")}</b>`;
 }
 
 export function sessionDayShort(session) {
@@ -126,23 +127,24 @@ export function freeSpotsLabel(free) {
   return `${rounded} місць`;
 }
 
-export function formatSessionLineHtml(session) {
+export function formatPracticeBlockHtml(session) {
   const starts = sessionStart(session);
-  const time = starts.toFormat("HH:mm");
-  const name = escapeHtml(session.lessonType?.name || "Практика");
-  const bank = sessionBankLabel(session);
-  const online = session.lessonType?.online_allowed ? " · онлайн" : "";
-  return `🕒 ${time} · ${name} · ${bank}${online} · ${freeSpotsLabel(session.free)}`;
+  const lines = [
+    `🕒 <b>${starts.toFormat("HH:mm")}</b>`,
+    `💃 ${escapeHtml(session.lessonType?.name || "Практика")}`,
+    `📍 ${sessionBankLabel(session)}`,
+  ];
+  if (session.lessonType?.online_allowed) lines.push("💻 Можна онлайн");
+  lines.push(`👥 Вільно: ${freeSpotsLabel(session.free)}`);
+  return lines.join("\n");
+}
+
+export function formatSessionLineHtml(session) {
+  return formatPracticeBlockHtml(session);
 }
 
 export function formatSessionTitleHtml(session) {
-  const starts = sessionStart(session);
-  const name = escapeHtml(session.lessonType?.name || "Практика");
-  return [
-    sessionDayHeader(session),
-    `🕒 ${starts.toFormat("HH:mm")} · ${name}`,
-    `📍 ${sessionBankLabel(session)} берег · ${freeSpotsLabel(session.free)}`,
-  ].join("\n");
+  return [sessionDayHeader(session), "", formatPracticeBlockHtml(session)].join("\n");
 }
 
 function truncateButton(text) {
@@ -156,7 +158,7 @@ export function formatSessionButton(session) {
   const day = DAY_SHORT[starts.weekday % 7];
   const time = starts.toFormat("HH:mm");
   const name = session.lessonType?.name || "Практика";
-  return truncateButton(`${day} ${time} · ${name}`);
+  return truncateButton(`${day} ${time} ${name}`);
 }
 
 export function paginate(items, page = 0, pageSize = PAGE_SIZE) {
@@ -188,14 +190,15 @@ export function groupSessionsByDay(sessions) {
 
 function groupedSessionLines(sessions) {
   const blocks = [];
-  for (const group of groupSessionsByDay(sessions)) {
+  const groups = groupSessionsByDay(sessions);
+  groups.forEach((group, groupIndex) => {
+    if (groupIndex > 0) blocks.push("");
     blocks.push(group.header);
     for (const session of group.sessions) {
-      blocks.push(formatSessionLineHtml(session));
+      blocks.push("");
+      blocks.push(formatPracticeBlockHtml(session));
     }
-    blocks.push("");
-  }
-  if (blocks.at(-1) === "") blocks.pop();
+  });
   return blocks;
 }
 
@@ -237,7 +240,9 @@ export function formatMyWeekHtml(rows, { page = 0 } = {}) {
   }
   const slice = paginate(rows, page);
   const blocks = ["📅 <b>Мій тиждень</b>", ""];
-  for (const group of groupSessionsByDay(slice.items.map((row) => row.session))) {
+  const groups = groupSessionsByDay(slice.items.map((row) => row.session));
+  groups.forEach((group, groupIndex) => {
+    if (groupIndex > 0) blocks.push("");
     blocks.push(group.header);
     for (const session of group.sessions) {
       const row = slice.items.find((item) => item.session.id === session.id);
@@ -245,12 +250,12 @@ export function formatMyWeekHtml(rows, { page = 0 } = {}) {
       const payment =
         PAYMENT_LABELS[row?.booking?.payment_status] ||
         escapeHtml(row?.booking?.payment_status || "не оплачено");
-      blocks.push(formatSessionLineHtml(session));
-      blocks.push(`Формат: ${format} · оплата: ${payment}`);
+      blocks.push("");
+      blocks.push(formatPracticeBlockHtml(session));
+      blocks.push(`Формат: ${format}`);
+      blocks.push(`Оплата: ${payment}`);
     }
-    blocks.push("");
-  }
-  if (blocks.at(-1) === "") blocks.pop();
+  });
   return blocks.join("\n");
 }
 

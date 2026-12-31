@@ -100,7 +100,7 @@ export function describeSubscriptionForStudent({
   );
   const title = escapeHtml(planName || (mapped.isUnlimited ? "Безлімітний абонемент" : "Абонемент"));
   const until = formatDateUk(endsOn) || escapeHtml(endsOn);
-  const expiredNote = expired ? " · уже завершився" : "";
+  const expiredNote = expired ? "\nУже завершився" : "";
   if (mapped.isUnlimited || remaining == null) {
     return [
       "💳 <b>Мій абонемент</b>",

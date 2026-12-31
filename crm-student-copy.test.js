@@ -5,9 +5,13 @@ import {
   MENU_BUTTONS,
   PAGE_SIZE,
   escapeHtml,
+  bookingConfirmHtml,
+  cancelLateHtml,
+  formatMyWeekHtml,
   formatScheduleHtml,
   formatSessionButton,
   formatWeeklyPromptHtml,
+  weeklyChoiceHtml,
   freeSpotsLabel,
   htmlOptions,
   mainMenuKeyboard,
@@ -84,12 +88,20 @@ describe("schedule copy", () => {
       { page: 0 },
     );
     assert.match(html, /<b>Розклад<\/b>/);
-    assert.match(html, /<b>Пн, 04\.01<\/b>/);
-    assert.match(html, /<b>Вт, 05\.01<\/b>/);
-    assert.match(html, /🕒 18:00 · Дбайливий flow · правий · 3 місця/);
-    assert.match(html, /немає місць/);
-    assert.match(html, /онлайн/);
+    assert.match(html, /<b>📅 Понеділок, 04\.01<\/b>/);
+    assert.match(html, /<b>📅 Вівторок, 05\.01<\/b>/);
+    assert.match(
+      html,
+      /🕒 <b>18:00<\/b>\n💃 Дбайливий flow\n📍 Правий берег\n👥 Вільно: 3 місця/,
+    );
+    assert.match(
+      html,
+      /🕒 <b>19:00<\/b>\n💃 Стретчинг\n📍 Правий берег\n💻 Можна онлайн\n👥 Вільно: немає місць/,
+    );
+    assert.match(html, /📍 Лівий берег/);
+    assert.match(html, /👥 Вільно: 1 місце/);
     assert.match(html, /Flow &lt;b&gt;hack&lt;\/b&gt;/);
+    assert.equal(html.includes(" · "), false);
     assert.equal(html.includes("<script>"), false);
   });
 
@@ -123,7 +135,10 @@ describe("weekly prompt copy", () => {
     ];
     const html = formatWeeklyPromptHtml(sessions, { kind: "weekly_request" });
     assert.match(html, /тиждень/i);
-    assert.match(html, /<b>Пн, 04\.01<\/b>/);
+    assert.match(html, /<b>📅 Понеділок, 04\.01<\/b>/);
+    assert.match(html, /🕒 <b>18:00<\/b>/);
+    assert.match(html, /💻 Можна онлайн/);
+    assert.equal(html.includes(" · "), false);
 
     const keyboard = weeklyPromptKeyboard(sessions, { page: 0 });
     const labels = keyboard.inline_keyboard.flat().map((btn) => btn.text);
@@ -151,6 +166,35 @@ describe("menu", () => {
     assert.equal(resolveMenuAction("Розклад"), "schedule");
     assert.equal(resolveMenuAction("🗓 Розклад"), "schedule");
     assert.equal(resolveMenuAction("Написати педагогиням"), "removed_teachers");
+  });
+});
+
+describe("practice blocks", () => {
+  const flow = session({ id: "s1", startsAt: "2027-01-04T16:00:00.000Z", free: 3 });
+  const stretch = session({
+    id: "s2",
+    startsAt: "2027-01-04T17:00:00.000Z",
+    name: "Стретчинг",
+    free: 0,
+    online: true,
+  });
+
+  it("uses the same stacked block in week, booking, cancel and weekly step 2", () => {
+    const week = formatMyWeekHtml([
+      { booking: { format: "subscription", payment_status: "not_required" }, session: flow },
+    ]);
+    const booking = bookingConfirmHtml({ session: flow, format: "single", extra: "" });
+    const cancel = cancelLateHtml(flow);
+    const choice = weeklyChoiceHtml(stretch);
+    for (const html of [week, booking, cancel, choice]) {
+      assert.match(html, /<b>📅 Понеділок, 04\.01<\/b>/);
+      assert.equal(html.includes(" · "), false);
+    }
+    assert.match(week, /🕒 <b>18:00<\/b>\n💃 Дбайливий flow\n📍 Правий берег\n👥 Вільно: 3 місця/);
+    assert.match(week, /Формат: абонемент/);
+    assert.match(week, /Оплата: не потрібна/);
+    assert.match(choice, /💻 Можна онлайн/);
+    assert.match(choice, /👥 Вільно: немає місць/);
   });
 });
 
