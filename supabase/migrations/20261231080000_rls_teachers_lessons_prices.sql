@@ -2,6 +2,31 @@
 -- Admin pages read these tables with the signed-in user session (anon key + JWT).
 -- The Express server uses the service role and bypasses RLS.
 
+-- Prod advisors: function_search_path_mutable on the updated_at trigger functions.
+do $$
+declare
+  fn text;
+begin
+  foreach fn in array array[
+    'set_smm_prices_updated_at',
+    'set_places_prices_updated_at',
+    'set_lesson_student_discounts_updated_at',
+    'set_updated_at_telegram_chat_targets'
+  ]
+  loop
+    if exists (
+      select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public'
+        and p.proname = fn
+        and pg_get_function_identity_arguments(p.oid) = ''
+    ) then
+      execute format('alter function public.%I() set search_path = public, pg_temp', fn);
+    end if;
+  end loop;
+end $$;
+
 alter table public.teachers enable row level security;
 alter table public.lessons enable row level security;
 alter table public.smm_prices enable row level security;

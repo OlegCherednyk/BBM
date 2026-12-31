@@ -9,6 +9,35 @@ alter table public.lesson_types add column if not exists online_allowed boolean 
 alter table public.lesson_types add column if not exists video_url text;
 alter table public.lesson_types add column if not exists pair_slug text;
 
+-- Prod currently allows only contemporary/training. Extend the named check before inserting new slugs.
+alter table public.lesson_types drop constraint if exists lesson_types_slug_check;
+do $$
+declare
+  constraint_name text;
+begin
+  for constraint_name in
+    select c.conname
+    from pg_constraint c
+    where c.conrelid = 'public.lesson_types'::regclass
+      and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ilike '%slug%'
+  loop
+    execute format('alter table public.lesson_types drop constraint if exists %I', constraint_name);
+  end loop;
+end $$;
+
+alter table public.lesson_types drop constraint if exists lesson_types_slug_check;
+alter table public.lesson_types
+  add constraint lesson_types_slug_check
+  check (slug in (
+    'contemporary',
+    'training',
+    'gentle_flow',
+    'stretching',
+    'awakening',
+    'mobilizing'
+  ));
+
 update public.lesson_types
 set
   duration_minutes = 60,

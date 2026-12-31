@@ -39,27 +39,15 @@ alter table public.subscriptions add column if not exists freeze_starts_on date;
 alter table public.subscriptions add column if not exists freeze_days integer;
 alter table public.subscriptions add column if not exists frozen_until date;
 
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'subscriptions_rules_kind_check'
-      and conrelid = 'public.subscriptions'::regclass
-  ) then
-    alter table public.subscriptions
-      add constraint subscriptions_rules_kind_check
-      check (rules_kind in ('legacy', 'v2'));
-  end if;
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'subscriptions_freeze_days_check'
-      and conrelid = 'public.subscriptions'::regclass
-  ) then
-    alter table public.subscriptions
-      add constraint subscriptions_freeze_days_check
-      check (freeze_days is null or freeze_days > 0);
-  end if;
-end $$;
+alter table public.subscriptions drop constraint if exists subscriptions_rules_kind_check;
+alter table public.subscriptions
+  add constraint subscriptions_rules_kind_check
+  check (rules_kind in ('legacy', 'v2'));
+
+alter table public.subscriptions drop constraint if exists subscriptions_freeze_days_check;
+alter table public.subscriptions
+  add constraint subscriptions_freeze_days_check
+  check (freeze_days is null or freeze_days > 0);
 
 create index if not exists subscriptions_plan_id_idx on public.subscriptions(plan_id);
 create index if not exists subscriptions_rules_kind_idx on public.subscriptions(rules_kind);

@@ -1,5 +1,7 @@
 -- New public prices go live immediately. Existing subscriptions keep their stored amounts and legacy rules.
 -- Public site and admin read public.prices.
+-- Prod today has 6 rows: training single 500 / abon 4 1600 / abon 8 2600;
+-- contemporary single 600 / abon 4 2000 / abon 8 3200. Existing rows are updated, missing packages are inserted.
 
 alter table public.prices add column if not exists visits_count integer;
 alter table public.prices alter column visits_count drop not null;
@@ -13,9 +15,12 @@ begin
     from pg_constraint c
     where c.conrelid = 'public.prices'::regclass
       and c.contype = 'c'
-      and pg_get_constraintdef(c.oid) ilike '%price_kind%'
+      and (
+        pg_get_constraintdef(c.oid) ilike '%price_kind%'
+        or pg_get_constraintdef(c.oid) ilike '%visits_count%'
+      )
   loop
-    execute format('alter table public.prices drop constraint %I', constraint_name);
+    execute format('alter table public.prices drop constraint if exists %I', constraint_name);
   end loop;
 end $$;
 
@@ -23,6 +28,11 @@ alter table public.prices drop constraint if exists prices_price_kind_check;
 alter table public.prices
   add constraint prices_price_kind_check
   check (price_kind in ('single', 'abon', 'online'));
+
+alter table public.prices drop constraint if exists prices_visits_count_check;
+alter table public.prices
+  add constraint prices_visits_count_check
+  check (visits_count is null or visits_count > 0);
 
 update public.prices p
 set amount_uah = 550,
@@ -41,12 +51,41 @@ where p.lesson_type_id = lt.id
   and p.price_kind = 'single';
 
 update public.prices p
+set amount_uah = 2000
+from public.lesson_types lt
+where p.lesson_type_id = lt.id
+  and lt.slug in ('training', 'contemporary')
+  and p.price_kind = 'abon'
+  and p.visits_count = 4;
+
+update public.prices p
 set amount_uah = 3600
 from public.lesson_types lt
 where p.lesson_type_id = lt.id
   and lt.slug in ('training', 'contemporary')
   and p.price_kind = 'abon'
   and p.visits_count = 8;
+
+update public.prices p
+set amount_uah = 4800
+from public.lesson_types lt
+where p.lesson_type_id = lt.id
+  and lt.slug in ('training', 'contemporary')
+  and p.price_kind = 'abon'
+  and p.visits_count = 12;
+
+update public.prices p
+set amount_uah = 6000
+from public.lesson_types lt
+where p.lesson_type_id = lt.id
+  and lt.slug in ('training', 'contemporary')
+  and p.price_kind = 'abon'
+  and p.visits_count is null;
+
+update public.prices
+set amount_uah = 300,
+    visits_count = 1
+where price_kind = 'online';
 
 insert into public.prices (lesson_type_id, price_kind, visits_count, amount_uah)
 select lt.id, 'single', 1, 550
@@ -92,7 +131,6 @@ where lt.slug in ('training', 'contemporary')
     where p.lesson_type_id = lt.id
       and p.price_kind = 'abon'
       and p.visits_count is null
-      and p.amount_uah = 6000
   );
 
 insert into public.prices (lesson_type_id, price_kind, visits_count, amount_uah)

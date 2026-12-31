@@ -74,9 +74,13 @@ describe("CRM stage-1 migrations", () => {
     const sql = readMigrations()
       .map((file) => file.sql)
       .join("\n");
+    assert.match(sql, /drop constraint if exists lesson_types_slug_check/i);
+    assert.match(sql, /gentle_flow/);
     assert.match(sql, /update public\.prices/i);
     assert.match(sql, /amount_uah = 550/);
     assert.match(sql, /amount_uah = 650/);
+    assert.match(sql, /visits_count = 4/);
+    assert.match(sql, /amount_uah = 2000/);
     assert.match(sql, /2000/);
     assert.match(sql, /3600/);
     assert.match(sql, /4800/);

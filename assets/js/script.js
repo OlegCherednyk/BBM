@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
+import { pickPublicPrices } from "./public-prices.js";
 import { getSupabaseConfig } from "./runtime-supabase-config.js";
 
 /* ── SCROLL-TO-TOP ── */
@@ -227,15 +228,6 @@ function formatUah(amount) {
   return new Intl.NumberFormat("uk-UA").format(amount);
 }
 
-function lessonKey(lessonType) {
-  const slug = String(lessonType?.slug || "").toLowerCase();
-  if (slug) return slug;
-  const name = String(lessonType?.name || "").toLowerCase();
-  if (name.includes("тренаж")) return "training";
-  if (name.includes("сучас")) return "contemporary";
-  return "";
-}
-
 async function loadPricesFromSupabase() {
   if (!supabase) return false;
 
@@ -249,21 +241,8 @@ async function loadPricesFromSupabase() {
       return { ok: false, value: false };
     }
 
-    const next = {};
-    for (const row of data || []) {
-      const key = lessonKey(row.lesson_types);
-      const amount = Number(row.amount_uah);
-      if (!Number.isFinite(amount)) continue;
-      if (row.price_kind === "single" && key === "training") next.singleHour = amount;
-      if (row.price_kind === "single" && key === "contemporary") next.contemporary = amount;
-      if (row.price_kind === "online") next.online = amount;
-      if (row.price_kind === "abon" && Number(row.visits_count) === 4) next.abon4 = amount;
-      if (row.price_kind === "abon" && Number(row.visits_count) === 8) next.abon8 = amount;
-      if (row.price_kind === "abon" && Number(row.visits_count) === 12) next.abon12 = amount;
-      if (row.price_kind === "abon" && (row.visits_count == null || row.visits_count === "")) next.unlimited = amount;
-    }
-
-    if (!Object.keys(next).length) return { ok: false, value: false };
+    const next = pickPublicPrices(data || []);
+    if (!Object.values(next).some((amount) => Number.isFinite(amount))) return { ok: false, value: false };
 
     const setText = (id, amount) => {
       if (!Number.isFinite(amount)) return;
