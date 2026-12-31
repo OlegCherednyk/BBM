@@ -1,5 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
-import { getSupabaseConfig } from "./runtime-supabase-config.js";
+import { getAdminSupabase } from "./admin-api.js";
 
 const PASSES = {
   full: { title: "Full pass", when: "03.10 + 04.10", price: "1800 грн" },
@@ -398,12 +397,11 @@ export async function setupEventsAdmin() {
     else if (modal && !modal.classList.contains("admin-hide")) closeModal();
   });
 
-  const { url, anonKey } = await getSupabaseConfig();
-  if (!url || !anonKey) {
+  supabase = await getAdminSupabase();
+  if (!supabase) {
     showError("Немає підключення до бази. Перезапустіть сервер.");
     return;
   }
-  supabase = createClient(url, anonKey);
   const [{ data, error }, visitorResult] = await Promise.all([
     supabase
       .from("open_day_signups")

@@ -93,6 +93,21 @@ img, svg { display: block; }
 }
 .nav.scrolled .nav__ig { color: var(--brown-mid); }
 .nav.scrolled .nav__ig:hover { color: var(--olive); }
+.nav.nav--menu-open .nav__logo,
+.nav.nav--hero.nav--menu-open .nav__logo {
+  color: var(--brown-dark);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.nav.nav--menu-open .nav__ig,
+.nav.nav--hero.nav--menu-open .nav__ig {
+  color: var(--brown-mid);
+}
+.nav.nav--menu-open .nav__ig:hover,
+.nav.nav--hero.nav--menu-open .nav__ig:hover {
+  color: var(--olive);
+}
 
 .nav__logo {
   position: relative;
@@ -627,11 +642,11 @@ img, svg { display: block; }
   gap: 4px;
   margin-bottom: 8px;
   font-family: var(--ff-airy);
-  font-size: 0.62rem;
-  font-weight: 500;
+  font-size: 0.74rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.82);
   text-align: center;
 }
 .hero-cal__grid {
@@ -649,10 +664,10 @@ img, svg { display: block; }
   border: 1px solid transparent;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.94);
   font-family: var(--ff-body);
-  font-size: 0.82rem;
-  font-weight: 500;
+  font-size: 0.88rem;
+  font-weight: 600;
   cursor: pointer;
   transition:
     background 0.2s ease,
@@ -669,8 +684,8 @@ img, svg { display: block; }
   background: transparent;
 }
 .hero-cal__day--muted {
-  color: rgba(255, 255, 255, 0.32);
-  background: rgba(255, 255, 255, 0.02);
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.03);
 }
 .hero-cal__day--today {
   box-shadow: inset 0 0 0 1px rgba(200, 206, 160, 0.55);
@@ -704,11 +719,11 @@ img, svg { display: block; }
 }
 .hero-cal__detail-date {
   font-family: var(--ff-airy);
-  font-size: 0.72rem;
-  font-weight: 400;
-  letter-spacing: 0.14em;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.86);
   margin: 0 0 12px;
 }
 .hero-cal__sessions {
@@ -729,10 +744,10 @@ img, svg { display: block; }
 }
 .hero-cal__session time {
   font-family: var(--ff-airy);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: 0.84rem;
+  font-weight: 600;
   letter-spacing: 0.1em;
-  color: rgba(220, 225, 185, 0.95);
+  color: rgba(232, 236, 196, 0.98);
 }
 .hero-cal__session-type {
   font-size: 0.88rem;
@@ -741,14 +756,14 @@ img, svg { display: block; }
   margin: 0;
 }
 .hero-cal__session-meta {
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   line-height: 1.45;
-  color: rgba(255, 248, 240, 0.72);
+  color: rgba(255, 248, 240, 0.88);
   margin: 0;
 }
 .hero-cal__empty {
-  font-size: 0.86rem;
-  color: rgba(255, 255, 255, 0.45);
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.78);
   margin: 0;
   font-style: italic;
 }
@@ -1413,6 +1428,27 @@ details[open] .accordion__icon::after { transform: translate(-50%,-50%) rotate(9
   transform: translateY(0) scale(0.96);
 }
 
+@media (max-width: 700px) {
+  .scroll-top {
+    right: 10px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    width: 40px;
+    height: 40px;
+  }
+
+  .pricing-tier {
+    padding-inline-end: 28px;
+  }
+
+  .hero-cal__session {
+    padding-inline-end: 40px;
+  }
+
+  .footer {
+    padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 /* ── MOBILE NAV HAMBURGER ── */
 .nav__hamburger {
   display: none;
@@ -1440,6 +1476,10 @@ details[open] .accordion__icon::after { transform: translate(-50%,-50%) rotate(9
 }
 .nav.nav--hero .nav__hamburger { color: rgba(255, 255, 255, 0.88); }
 .nav.scrolled .nav__hamburger  { color: var(--brown-dark); }
+.nav.nav--menu-open .nav__hamburger,
+.nav.nav--hero.nav--menu-open .nav__hamburger {
+  color: var(--brown-dark);
+}
 .nav__hamburger:hover { background: rgba(116, 134, 47, 0.12); }
 .nav__hamburger[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 .nav__hamburger[aria-expanded="true"] span:nth-child(2) { opacity: 0; transform: scaleX(0); }
@@ -1597,7 +1637,7 @@ details[open] .accordion__icon::after { transform: translate(-50%,-50%) rotate(9
     padding: 18px 14px 20px;
   }
   .hero-cal__day {
-    font-size: 0.74rem;
+    font-size: 0.84rem;
     border-radius: 10px;
   }
   .schedule-calendar-section__filters {

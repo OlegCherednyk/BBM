@@ -1,6 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
-import { getSupabaseConfig } from "./runtime-supabase-config.js";
-import { adminFetch } from "./admin-api.js";
+import { adminFetch, getAdminSupabase } from "./admin-api.js";
 import { buildSubscriptionPatchBody, resolveUsedVisitsForPatch } from "../../subscription-utils.js";
 
 function el(id) {
@@ -204,12 +202,11 @@ export async function setupSubscriptionsAdmin() {
     currentSubId = null;
   }
 
-  const { url, anonKey } = await getSupabaseConfig();
-  if (!url || !anonKey) {
+  const supabase = await getAdminSupabase();
+  if (!supabase) {
     showSubsError("Немає PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY. Перезапустіть node server.js.");
     return;
   }
-  const supabase = createClient(url, anonKey);
 
   async function loadLessonTypeFilter() {
     if (!lessonTypeFilterEl) return;
@@ -927,6 +924,5 @@ export async function setupSubscriptionsAdmin() {
     syncSelectUi(statusFilterEl);
   }
 
-  await loadLessonTypeFilter();
-  await refreshList();
+  await Promise.all([loadLessonTypeFilter(), refreshList()]);
 }

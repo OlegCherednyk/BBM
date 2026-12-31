@@ -4,9 +4,15 @@ import { getSupabaseConfig } from "./runtime-supabase-config.js";
 /* ── SCROLL-TO-TOP ── */
 const scrollTopBtn = document.getElementById("scrollTop");
 if (scrollTopBtn) {
-  window.addEventListener("scroll", () => {
-    scrollTopBtn.classList.toggle("visible", window.scrollY > 400);
-  }, { passive: true });
+  const footerEl = document.querySelector(".footer");
+  const syncScrollTopBtn = () => {
+    const footerTop = footerEl ? footerEl.getBoundingClientRect().top : Infinity;
+    const nearFooter = footerTop < window.innerHeight - 8;
+    scrollTopBtn.classList.toggle("visible", window.scrollY > 400 && !nearFooter);
+  };
+  window.addEventListener("scroll", syncScrollTopBtn, { passive: true });
+  window.addEventListener("resize", syncScrollTopBtn);
+  syncScrollTopBtn();
   scrollTopBtn.addEventListener("click", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
@@ -15,18 +21,21 @@ if (scrollTopBtn) {
 /* ── MOBILE NAV HAMBURGER ── */
 const navHamburger = document.getElementById("navHamburger");
 const mobileNav    = document.getElementById("mobileNav");
+const nav = document.getElementById("nav");
 
 function openMobileNav() {
   navHamburger.setAttribute("aria-expanded", "true");
   mobileNav.classList.add("is-open");
   mobileNav.removeAttribute("aria-hidden");
   document.body.style.overflow = "hidden";
+  nav?.classList.add("nav--menu-open");
 }
 function closeMobileNav() {
   navHamburger.setAttribute("aria-expanded", "false");
   mobileNav.classList.remove("is-open");
   mobileNav.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
+  nav?.classList.remove("nav--menu-open");
 }
 
 if (navHamburger && mobileNav) {
@@ -48,7 +57,6 @@ if (navHamburger && mobileNav) {
 }
 
 /* ── NAV SCROLL ── */
-const nav = document.getElementById("nav");
 function syncNavTheme() {
   const y = window.scrollY;
   nav.classList.toggle("scrolled", y > 50);
@@ -307,6 +315,15 @@ let selectedCalDay = startOfToday();
 
 calView = new Date(selectedCalDay.getFullYear(), selectedCalDay.getMonth(), 1);
 
+function syncSelectedDayToView() {
+  const y = calView.getFullYear();
+  const m = calView.getMonth();
+  if (selectedCalDay.getFullYear() === y && selectedCalDay.getMonth() === m) return;
+  const today = startOfToday();
+  selectedCalDay =
+    today.getFullYear() === y && today.getMonth() === m ? today : new Date(y, m, 1);
+}
+
 function renderDetail() {
   const y = selectedCalDay.getFullYear();
   const m = selectedCalDay.getMonth();
@@ -400,12 +417,14 @@ function renderCalGrid() {
 
 calPrev.addEventListener("click", () => {
   calView = new Date(calView.getFullYear(), calView.getMonth() - 1, 1);
+  syncSelectedDayToView();
   renderCalGrid();
   renderDetail();
 });
 
 calNext.addEventListener("click", () => {
   calView = new Date(calView.getFullYear(), calView.getMonth() + 1, 1);
+  syncSelectedDayToView();
   renderCalGrid();
   renderDetail();
 });
