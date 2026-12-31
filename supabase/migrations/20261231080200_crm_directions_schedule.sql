@@ -1,4 +1,6 @@
--- Six directions and the weekly schedule from 2027-01-04.
+-- Weekly schedule template from 2027-01-04.
+-- Do not update existing lesson_types.duration_minutes: the live calendar and payouts read that column.
+-- New single prices live in app_settings / subscription_plans until the 04.01 catalog migration.
 -- Existing lesson_types / lesson_times rows stay in place so current polls and the public calendar keep working.
 
 alter table public.lesson_types add column if not exists description text;
@@ -7,38 +9,6 @@ alter table public.lesson_types add column if not exists single_price_uah intege
 alter table public.lesson_types add column if not exists online_allowed boolean not null default false;
 alter table public.lesson_types add column if not exists video_url text;
 alter table public.lesson_types add column if not exists pair_slug text;
-
-update public.lesson_types
-set
-  duration_minutes = 60,
-  single_price_uah = 550,
-  online_allowed = true,
-  pair_slug = 'contemporary'
-where slug = 'training';
-
-update public.lesson_types
-set
-  duration_minutes = 90,
-  single_price_uah = 650,
-  online_allowed = false,
-  pair_slug = 'training'
-where slug = 'contemporary';
-
-insert into public.lesson_types (slug, name, duration_minutes, sort_order, single_price_uah, online_allowed, pair_slug)
-select 'gentle_flow', 'Дбайливий flow', 60, 30, 550, false, 'stretching'
-where not exists (select 1 from public.lesson_types lt where lt.slug = 'gentle_flow');
-
-insert into public.lesson_types (slug, name, duration_minutes, sort_order, single_price_uah, online_allowed, pair_slug)
-select 'stretching', 'Стретчинг', 60, 40, 550, true, 'gentle_flow'
-where not exists (select 1 from public.lesson_types lt where lt.slug = 'stretching');
-
-insert into public.lesson_types (slug, name, duration_minutes, sort_order, single_price_uah, online_allowed, pair_slug)
-select 'awakening', 'Пробуджуюча руханка', 60, 50, 550, true, 'mobilizing'
-where not exists (select 1 from public.lesson_types lt where lt.slug = 'awakening');
-
-insert into public.lesson_types (slug, name, duration_minutes, sort_order, single_price_uah, online_allowed, pair_slug)
-select 'mobilizing', 'Мобілізуюча практика', 60, 60, 550, true, 'awakening'
-where not exists (select 1 from public.lesson_types lt where lt.slug = 'mobilizing');
 
 create table if not exists public.crm_schedule_slots (
   id uuid primary key default gen_random_uuid(),
