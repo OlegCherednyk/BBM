@@ -520,7 +520,7 @@ function formatUah(amount) {
 }
 
 function priceBuyButton(row) {
-  return `<button class="price-buy${row.bestValue ? " price-buy--best" : ""}" type="button" data-buy="${row.id}">Купити</button>`;
+  return `<button class="price-buy" type="button" data-buy="${row.id}">Купити</button>`;
 }
 
 function renderPriceOffer(row, detail) {
@@ -572,10 +572,9 @@ function renderPrices() {
       <ul class="price-pack-list">
         ${packages
           .map((row) => {
-            const per = row.perPractice != null ? `<span class="price-pack__per">${formatUah(row.perPractice)} / практика</span>` : "";
             const discount = row.discountPct != null ? `<span class="price-pill">−${row.discountPct}%</span>` : "";
             const note = row.included ? `<span class="price-pack__note">${row.included}</span>` : "";
-            return renderPriceOffer(row, `${per}${discount}${note}`);
+            return renderPriceOffer(row, `${discount}${note}`);
           })
           .join("")}
       </ul>

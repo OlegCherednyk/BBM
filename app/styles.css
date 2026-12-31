@@ -478,7 +478,7 @@ input[type="text"], input[type="tel"] {
   border-radius: 14px;
   background: #fffaf6;
 }
-.price-pack strong, .price-pack__per {
+.price-pack strong {
   font-family: "Martian Mono", monospace;
   font-stretch: 75%;
   white-space: nowrap;
@@ -509,7 +509,6 @@ input[type="text"], input[type="tel"] {
   gap: 6px;
   min-width: 0;
 }
-.price-pack__per { color: var(--muted); font-size: 12px; }
 .price-pack__note {
   margin: 0;
   min-width: 0;
@@ -552,10 +551,10 @@ input[type="text"], input[type="tel"] {
   justify-self: end;
   height: 32px;
   padding: 6px 14px;
-  border: 1px solid var(--brown);
+  border: 0;
   border-radius: 999px;
-  background: transparent;
-  color: var(--brown);
+  background: var(--brown);
+  color: var(--cream);
   font-size: 14px;
   font-weight: 650;
   line-height: 1;
@@ -564,11 +563,6 @@ input[type="text"], input[type="tel"] {
   content: "";
   position: absolute;
   inset: -4px -2px;
-}
-.price-buy--best {
-  border-color: #5e6c23;
-  background: #5e6c23;
-  color: var(--cream);
 }
 .purchase-sheet__price {
   margin: 0;
