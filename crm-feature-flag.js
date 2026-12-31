@@ -8,7 +8,7 @@ function truthyFlag(value) {
 
 /**
  * CRM v2 stays off unless env CRM_V2_ENABLED or settings.crm_v2_enabled is explicitly true.
- * Current group polls, visits and payouts ignore this flag until a later PR wires the new flow.
+ * When the flag is off, private student handlers stay silent and group polls keep working as today.
  */
 export function isCrmV2Enabled({ env = process.env, settings = {} } = {}) {
   if (truthyFlag(env?.CRM_V2_ENABLED)) return true;

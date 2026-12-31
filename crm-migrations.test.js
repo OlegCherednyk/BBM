@@ -93,4 +93,18 @@ describe("CRM stage-1 migrations", () => {
     assert.ok(plans);
     assert.doesNotMatch(plans.sql, /2027-01-04/);
   });
+
+  it("adds student-bot columns, payment stub status and atomic booking functions", () => {
+    const sql = readMigrations()
+      .map((file) => file.sql)
+      .join("\n");
+    assert.match(sql, /alter table public\.students add column if not exists source/i);
+    assert.match(sql, /student_preferences/);
+    assert.match(sql, /bot_deliveries/);
+    assert.match(sql, /payment_status/);
+    assert.match(sql, /crm_book_practice/);
+    assert.match(sql, /crm_cancel_booking/);
+    assert.match(sql, /for update/i);
+    assert.match(sql, /p_online_weight/);
+  });
 });
