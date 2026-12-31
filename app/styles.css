@@ -456,7 +456,7 @@ input[type="text"], input[type="tel"] {
 }
 .price-card__eyebrow {
   margin: 0;
-  color: var(--olive);
+  color: #5e6c23;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -500,7 +500,7 @@ input[type="text"], input[type="tel"] {
   min-height: 24px;
   padding: 0 9px;
   border-radius: 999px;
-  background: var(--olive);
+  background: #5e6c23;
   color: var(--white);
   font-family: "Martian Mono", monospace;
   font-stretch: 75%;
@@ -511,7 +511,7 @@ input[type="text"], input[type="tel"] {
 .price-drop {
   margin: -2px 0;
   text-align: center;
-  color: var(--olive);
+  color: #5e6c23;
   font-family: "Martian Mono", monospace;
   font-stretch: 75%;
   font-size: 12px;
