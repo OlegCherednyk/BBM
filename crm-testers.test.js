@@ -171,17 +171,21 @@ describe("student bot tester mode", () => {
     const ctx = createCtx({ text: "Розклад" });
     const result = await handlers.handleText(ctx);
     assert.equal(result.handled, true);
-    assert.match(ctx.replies[0].text, /Дбайливий flow|розклад/i);
+    const appButtons = ctx.replies.flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || []);
+    assert.equal(appButtons[0]?.text, "Відкрити застосунок");
+    assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
   });
 
   it("lets a tester use crm callbacks while the flag is off", async () => {
     const { db, handlers } = setup({ flagOn: false, testers: [111] });
     seedRegisteredStudent(db, { id: "stu-1", telegramUserId: 111, username: "olena" });
-    await handlers.handleText(createCtx({ text: "Розклад" }));
-    const session = db.tables.practice_sessions[0];
-    const ctx = createCtx({ callbackData: `crm:book:${session.id}` });
-    const result = await handlers.handleCallback(ctx);
+    const missing = createCtx({ callbackData: "crm:book:missing" });
+    const result = await handlers.handleCallback(missing);
     assert.equal(result.handled, true);
+    const session = db.tables.practice_sessions[0];
+    assert.ok(session);
+    const ctx = createCtx({ callbackData: `crm:book:${session.id}` });
+    await handlers.handleCallback(ctx);
     assert.match(ctx.replies.map((row) => row.text).join("\n"), /Формат/);
   });
 
@@ -277,9 +281,12 @@ describe("tester teacher override", () => {
 
     const menu = createCtx({ from: owner, text: "Розклад" });
     assert.equal((await handlers.handleText(menu)).handled, true);
-    assert.match(menu.replies[0].text, /Дбайливий flow|розклад/i);
+    const appButtons = menu.replies.flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || []);
+    assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
 
+    await handlers.handleCallback(createCtx({ from: owner, callbackData: "crm:book:missing" }));
     const session = db.tables.practice_sessions[0];
+    assert.ok(session);
     const callback = createCtx({ from: owner, callbackData: `crm:book:${session.id}` });
     assert.equal((await handlers.handleCallback(callback)).handled, true);
 

@@ -54,6 +54,7 @@ export async function sendWeeklyPrompts({
   kind = "weekly_request",
   onlyTelegramUserId = null,
   skipDedup = false,
+  siteUrl = "https://mozok-tilo-ruh.kyiv.ua",
 }) {
   const flag = await readCrmFlag({ supabase, env });
   const testers = collectCrmTesters({ env, settings: flag.settings });
@@ -113,7 +114,7 @@ export async function sendWeeklyPrompts({
       student.telegram_user_id,
       text,
       htmlOptions({
-        reply_markup: weeklyPromptKeyboard(mine, { page: 0 }),
+        reply_markup: weeklyPromptKeyboard(siteUrl),
       }),
     );
     if (!skipDedup) {
@@ -125,7 +126,12 @@ export async function sendWeeklyPrompts({
   return { sent, skipped };
 }
 
-export function startCrmStudentCron({ supabase, bot, env = process.env }) {
+export function startCrmStudentCron({
+  supabase,
+  bot,
+  env = process.env,
+  siteUrl = "https://mozok-tilo-ruh.kyiv.ua",
+}) {
   if (!supabase || !bot) {
     console.log("[crm-student-cron] disabled: bot or supabase missing");
     return;
@@ -151,6 +157,7 @@ export function startCrmStudentCron({ supabase, bot, env = process.env }) {
           telegram: bot.telegram,
           now: nowKyiv.toJSDate(),
           env,
+          siteUrl,
         });
         console.log(`[crm-student-cron] weekly sent=${result.sent} skipped=${result.skipped}`);
       }
@@ -162,6 +169,7 @@ export function startCrmStudentCron({ supabase, bot, env = process.env }) {
           now: nowKyiv.toJSDate(),
           env,
           kind: "weekly_reminder",
+          siteUrl,
         });
         console.log(`[crm-student-cron] monday reminder sent=${result.sent} skipped=${result.skipped}`);
       }

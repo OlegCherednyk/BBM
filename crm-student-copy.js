@@ -12,14 +12,6 @@ export const MENU = {
   settings: "⚙️ Налаштування",
 };
 
-export const MENU_BUTTONS = [
-  MENU.week,
-  MENU.schedule,
-  MENU.subscription,
-  MENU.pay,
-  MENU.settings,
-];
-
 const MENU_ALIASES = {
   [MENU.week]: "week",
   "Мій тиждень": "week",
@@ -68,15 +60,8 @@ export function isMenuLabel(text) {
   return Boolean(resolveMenuAction(text));
 }
 
-export function mainMenuKeyboard() {
-  return {
-    keyboard: [
-      [{ text: MENU.week }, { text: MENU.schedule }],
-      [{ text: MENU.subscription }, { text: MENU.pay }],
-      [{ text: MENU.settings }],
-    ],
-    resize_keyboard: true,
-  };
+export function removeKeyboard() {
+  return { remove_keyboard: true };
 }
 
 export function contactKeyboard() {
@@ -283,20 +268,24 @@ export function formatWeeklyPromptHtml(sessions, { kind = "weekly_request", page
   return [
     heading,
     "",
-    "Обери практику, потім формат: буду, онлайн чи інший варіант.",
+    "Записатися можна в застосунку студії.",
     "",
     ...groupedSessionLines(slice.items),
   ].join("\n");
 }
 
-export function weeklyPromptKeyboard(sessions, { page = 0 } = {}) {
-  const slice = paginate(sessions, page);
-  const rows = slice.items.map((session) => [
-    { text: formatSessionButton(session), callback_data: `crm:wpick:${session.id}` },
-  ]);
-  rows.push(...paginationRow(slice.page, slice.pages, "crm:wpage"));
-  rows.push([{ text: "Як минулого тижня", callback_data: "crm:sameweek" }]);
-  return { inline_keyboard: rows };
+export function weeklyPromptKeyboard(siteUrl) {
+  const origin = String(siteUrl || "https://mozok-tilo-ruh.kyiv.ua").replace(/\/$/, "");
+  return {
+    inline_keyboard: [
+      [
+        {
+          text: "Відкрити застосунок",
+          web_app: { url: `${origin}/app?screen=schedule` },
+        },
+      ],
+    ],
+  };
 }
 
 export function weeklyChoiceHtml(session) {
@@ -316,10 +305,6 @@ export function weeklyChoiceKeyboard(session) {
   rows.push([{ text: "Не цього разу", callback_data: `crm:week:${session.id}:skip` }]);
   rows.push([{ text: "← До списку", callback_data: "crm:wpage:0" }]);
   return { inline_keyboard: rows };
-}
-
-export function formatOfferHtml(session) {
-  return ["🗓 <b>Записатися на практику?</b>", "", formatSessionTitleHtml(session)].join("\n");
 }
 
 export function formatPickHtml(session) {
@@ -370,22 +355,6 @@ export function paymentStubHtml() {
   ].join("\n");
 }
 
-export function pricesHtml() {
-  return [
-    "💰 <b>Оплата</b>",
-    "",
-    "Разова 1 год — 550 грн",
-    "Сучасний танець — 650 грн",
-    "Онлайн — 300 грн",
-    "Абонемент 4 — 2000 грн",
-    "Абонемент 8 — 3600 грн",
-    "Абонемент 12 — 4800 грн",
-    "Безліміт — 6000 грн",
-    "",
-    paymentStubHtml(),
-  ].join("\n");
-}
-
 export function greetingHtmlWithSite(siteUrl) {
   const url = escapeHtml(siteUrl || "https://mozok-tilo-ruh.kyiv.ua");
   return [
@@ -399,31 +368,19 @@ export function greetingHtmlWithSite(siteUrl) {
 }
 
 export function welcomeBackHtml(name) {
-  return `🌿 <b>З поверненням, ${escapeHtml(name)}</b>\n\nОбери дію в меню.`;
+  return `🌿 <b>З поверненням, ${escapeHtml(name)}</b>\n\nРозклад, записи, абонемент і оплата — у застосунку.`;
 }
 
 export function thanksNameHtml(name) {
-  return `✅ <b>Дякую, ${escapeHtml(name)}</b>\n\nМожна одразу користуватися меню.`;
+  return `✅ <b>Дякую, ${escapeHtml(name)}</b>\n\nДалі все в застосунку студії.`;
+}
+
+export function openAppHintHtml() {
+  return "Відкрий застосунок кнопкою нижче.";
 }
 
 export function askPhoneHtml() {
   return "📱 <b>Номер телефону</b>\n\nПоділися контактом кнопкою нижче.";
-}
-
-export function askBankHtml() {
-  return "📍 <b>Берег</b>\n\nНа якому березі тобі зручніше займатися?";
-}
-
-export function bankKeyboard() {
-  return {
-    inline_keyboard: [
-      [
-        { text: "Правий", callback_data: "crm:bank:right" },
-        { text: "Лівий", callback_data: "crm:bank:left" },
-        { text: "Обидва", callback_data: "crm:bank:both" },
-      ],
-    ],
-  };
 }
 
 export function settingsHtml({ banksLabel, weeklyOn, inviteRight, inviteLeft }) {

@@ -1,10 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryCrmDb } from "./crm-memory-db.js";
-import {
-  MENU_BUTTONS,
-  createStudentBotHandlers,
-} from "./crm-student-bot.js";
+import { createStudentBotHandlers } from "./crm-student-bot.js";
 import { sendWeeklyPrompts, shouldRunWeeklyPrompt } from "./crm-weekly-prompt.js";
 import { DateTime } from "luxon";
 
@@ -135,9 +132,23 @@ describe("registration", () => {
     assert.equal(student.display_name, "Олена Коваль");
     assert.equal(student.phone, "380501234567");
     assert.equal(student.source, "instagram_ads");
-    const menu = contact.replies.at(-1);
-    const labels = menu.extra.reply_markup.keyboard.flat().map((btn) => btn.text);
-    assert.deepEqual(labels, MENU_BUTTONS);
+    const markups = contact.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
+    assert.equal(
+      markups.some((markup) => markup.remove_keyboard === true),
+      true,
+    );
+    const appButtons = markups.flatMap((markup) => markup.inline_keyboard?.flat() || []);
+    assert.equal(appButtons.length, 1);
+    assert.equal(appButtons[0].text, "Відкрити застосунок");
+    assert.equal(appButtons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.equal(
+      markups.some((markup) => Array.isArray(markup.keyboard)),
+      false,
+    );
+    assert.equal(
+      contact.replies.some((row) => /берег/i.test(row.text)),
+      false,
+    );
   });
 
   it("links an existing student by phone instead of creating a duplicate", async () => {
@@ -172,8 +183,18 @@ describe("registration", () => {
     const ctx = createCtx({ text: "/start site", startPayload: "site" });
     await handlers.handleStart(ctx);
     assert.equal(db.tables.students[0].source, "old");
-    const labels = ctx.replies.at(-1).extra.reply_markup.keyboard.flat().map((btn) => btn.text);
-    assert.deepEqual(labels, MENU_BUTTONS);
+    const markups = ctx.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
+    assert.equal(
+      markups.some((markup) => markup.remove_keyboard === true),
+      true,
+    );
+    const appButtons = markups.flatMap((markup) => markup.inline_keyboard?.flat() || []);
+    assert.equal(appButtons[0].text, "Відкрити застосунок");
+    assert.equal(appButtons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.equal(
+      markups.some((markup) => Array.isArray(markup.keyboard)),
+      false,
+    );
     assert.equal(
       ctx.replies.some((row) => /як тебе звати|поділися контактом/i.test(row.text)),
       false,
@@ -199,98 +220,79 @@ describe("menu and booking", () => {
     return env;
   }
 
-  it("lists upcoming sessions with free places from Розклад", async () => {
+  async function registeredNearSession() {
+    const env = setup();
+    env.handlers = createStudentBotHandlers({
+      supabase: env.db,
+      env: {},
+      now: () => new Date("2027-01-04T15:00:00.000Z"),
+      siteUrl: "https://mozok-tilo-ruh.kyiv.ua",
+      state: new Map(),
+    });
+    env.db.tables.students.push({
+      id: "stu-1",
+      telegram_user_id: 111,
+      display_name: "Олена Коваль",
+      phone: "380501234567",
+    });
+    env.db.tables.student_preferences.push({
+      student_id: "stu-1",
+      banks: ["right", "left"],
+      direction_ids: [],
+      weekly_request: true,
+    });
+    return env;
+  }
+
+  it("sends leftover menu labels to the Mini App instead of bot-side screens", async () => {
     const { handlers } = await registered();
-    const ctx = createCtx({ text: "Розклад" });
-    await handlers.handleText(ctx);
-    assert.match(ctx.replies[0].text, /Дбайливий flow/);
-    assert.match(ctx.replies[0].text, /місц|немає місць/i);
-    assert.match(ctx.replies[0].text, /<b>📅 Понеділок, /);
-    assert.equal(ctx.replies[0].text.includes(" · "), false);
-    assert.equal(ctx.replies[0].extra.parse_mode, "HTML");
-    const buttons = ctx.replies[0].extra.reply_markup.inline_keyboard.flat();
-    assert.ok(buttons.every((btn) => btn.text.length <= 25));
+    for (const label of ["Розклад", "🗓 Розклад", "Мій тиждень", "Мій абонемент", "Оплатити", "Налаштування"]) {
+      const ctx = createCtx({ text: label });
+      await handlers.handleText(ctx);
+      const markups = ctx.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
+      const appButtons = markups.flatMap((markup) => markup.inline_keyboard?.flat() || []);
+      assert.equal(appButtons[0]?.text, "Відкрити застосунок", label);
+      assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app", label);
+      assert.equal(
+        ctx.replies.some((row) => /Дбайливий flow|Оплата скоро|7 з 8|Налаштування/.test(row.text)),
+        false,
+        label,
+      );
+    }
   });
 
-  it("books a single visit as unpaid and shows the payment stub", async () => {
-    const { db, handlers } = await registered();
-    await handlers.handleText(createCtx({ text: "Розклад" }));
+  it("keeps one-tap late cancel confirmation for an existing booking", async () => {
+    const { db, handlers } = await registeredNearSession();
+    const pick = createCtx({ callbackData: "crm:book:missing" });
+    await handlers.handleCallback(pick);
     const session = db.tables.practice_sessions[0];
     assert.ok(session);
-    const pick = createCtx({ callbackData: `crm:book:${session.id}` });
-    await handlers.handleCallback(pick);
-    const format = createCtx({ callbackData: `crm:fmt:${session.id}:single` });
-    await handlers.handleCallback(format);
-    const booking = db.tables.bookings.find((row) => row.student_id === "stu-1");
-    assert.equal(booking.format, "single");
-    assert.equal(booking.payment_status, "unpaid");
-    assert.match(format.replies.map((row) => row.text).join("\n"), /Оплата скоро|студі/);
-  });
-
-  it("shows remaining subscription visits from Мій абонемент", async () => {
-    const { db, handlers } = await registered();
-    db.tables.subscriptions.push({
-      id: "sub-1",
-      student_id: "stu-1",
-      rules_kind: "v2",
-      status: "active",
-      total_visits: 8,
-      is_unlimited: false,
-      starts_on: "2027-01-07",
-      freeze_days: 0,
-    });
-    db.tables.subscription_plans.push({
-      id: "plan-8",
-      name: "Абонемент на 8 практик",
-    });
     db.tables.bookings.push({
-      id: "b1",
+      id: "b-late",
       student_id: "stu-1",
-      session_id: "other",
-      status: "attended",
-      format: "subscription",
-      subscription_id: "sub-1",
+      session_id: session.id,
+      status: "booked",
+      format: "single",
+      payment_status: "unpaid",
     });
-    const ctx = createCtx({ text: "Мій абонемент" });
-    await handlers.handleText(ctx);
-    assert.match(ctx.replies[0].text, /7 з 8/);
-    assert.match(ctx.replies[0].text, /<b>Мій абонемент<\/b>/);
+    const cancel = createCtx({ callbackData: `crm:cancel:${session.id}` });
+    await handlers.handleCallback(cancel);
+    const labels = cancel.replies
+      .flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || [])
+      .map((btn) => btn.text);
+    assert.ok(labels.includes("Так, скасувати"));
+    assert.ok(labels.includes("Залишити запис"));
   });
 
-  it("shows a payment stub from Оплатити", async () => {
-    const { handlers } = await registered();
-    const ctx = createCtx({ text: "Оплатити" });
-    await handlers.handleText(ctx);
-    assert.match(ctx.replies[0].text, /Оплата скоро/);
-  });
-
-  it("still routes old menu labels and does not message teachers", async () => {
+  it("does not message teachers when a leftover label is tapped", async () => {
     const { db, handlers } = await registered();
     db.tables.teachers.push({ id: "t-1", name: "Віка", chat_id: "555" });
-    const schedule = createCtx({ text: "Розклад" });
-    await handlers.handleText(schedule);
-    assert.match(schedule.replies[0].text, /Розклад/);
-
     const removed = createCtx({ text: "Написати педагогиням" });
     await handlers.handleText(removed);
-    assert.match(removed.replies[0].text, /прибрано/);
-    assert.equal(
-      removed.replies.some((row) => /перешлю|педагогин/i.test(row.text) && !/прибрано/.test(row.text)),
-      false,
-    );
+    const appButtons = removed.replies
+      .flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || []);
+    assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(removed.telegram.sent.length, 0);
-  });
-
-  it("opens weekly format choices only after a practice is picked", async () => {
-    const { db, handlers } = await registered();
-    await handlers.handleText(createCtx({ text: "Розклад" }));
-    const session = db.tables.practice_sessions[0];
-    const pick = createCtx({ callbackData: `crm:wpick:${session.id}` });
-    await handlers.handleCallback(pick);
-    const labels = pick.replies[0].extra.reply_markup.inline_keyboard.flat().map((btn) => btn.text);
-    assert.ok(labels.some((text) => /Буду/.test(text)));
-    assert.ok(labels.includes("Не цього разу"));
-    assert.equal(pick.replies[0].edited, true);
   });
 });
 
@@ -351,9 +353,11 @@ describe("weekly prompt", () => {
     assert.equal(telegram.sent.length, 1);
     assert.match(telegram.sent[0].text, /тиждень/i);
     assert.equal(telegram.sent[0].extra.parse_mode, "HTML");
-    const labels = telegram.sent[0].extra.reply_markup.inline_keyboard.flat().map((btn) => btn.text);
-    assert.equal(labels.includes("Буду"), false);
-    assert.ok(telegram.sent[0].extra.reply_markup.inline_keyboard.flat().some((btn) => String(btn.callback_data).startsWith("crm:wpick:")));
+    const buttons = telegram.sent[0].extra.reply_markup.inline_keyboard.flat();
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].text, "Відкрити застосунок");
+    assert.equal(buttons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app?screen=schedule");
+    assert.equal(buttons.some((btn) => String(btn.callback_data || "").startsWith("crm:")), false);
   });
 
   it("does not send weekly prompts when the flag is off", async () => {
