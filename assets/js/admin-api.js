@@ -14,6 +14,11 @@ async function getBrowserClient() {
   return clientPromise;
 }
 
+/** Shared browser client so admin pages do not spawn extra GoTrueClient instances. */
+export async function getAdminSupabase() {
+  return getBrowserClient();
+}
+
 export async function getAdminAccessToken() {
   const supabase = await getBrowserClient();
   if (!supabase) return "";

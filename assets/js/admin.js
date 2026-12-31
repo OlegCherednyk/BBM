@@ -1,6 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
-import { getSupabaseConfig } from "./runtime-supabase-config.js";
-import { adminFetch } from "./admin-api.js";
+import { adminFetch, getAdminSupabase } from "./admin-api.js";
 import { mountPageViews } from "./stats-views.js";
 import { mountPayoutChart } from "./stats-payout.js";
 import { mountStatsRange } from "./stats-range.js";
@@ -77,8 +75,8 @@ function endOfDayIso(dateInput) {
   return d.toISOString();
 }
 
-const { url: supabaseUrl, anonKey: supabaseAnonKey } = await getSupabaseConfig();
-if (!supabaseUrl || !supabaseAnonKey) {
+const supabase = await getAdminSupabase();
+if (!supabase) {
   const msg =
     "Немає налаштувань Supabase з сервера. Додайте PUBLIC_SUPABASE_URL і PUBLIC_SUPABASE_ANON_KEY у .env і перезапустіть node server.js.";
   const errEl = maybeEl("authError");
@@ -88,7 +86,6 @@ if (!supabaseUrl || !supabaseAnonKey) {
   }
   throw new Error("supabase_public_config_missing");
 }
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const authSection = maybeEl("authSection");
 const blockedSection = maybeEl("blockedSection");
@@ -313,35 +310,43 @@ async function renderTeachersPanel() {
     return;
   }
 
-  const tbl = document.createElement("table");
-  tbl.className = "admin-prices-table";
-  tbl.innerHTML = `<thead><tr><th>Ім'я</th><th>Telegram</th><th>Берег</th><th>Дайджest</th><th>SMM</th><th></th></tr></thead><tbody></tbody>`;
-  const tbody = tbl.querySelector("tbody");
+  const list = document.createElement("div");
+  list.className = "admin-teachers-list";
 
   for (const teacher of teachers) {
-    const tr = document.createElement("tr");
     const tgUsername = teacher.chat_id ? tgByChatId.get(String(teacher.chat_id)) : null;
     const tgLabel = tgUsername ? `@${tgUsername}` : "—";
     const bankLabel = teacherRiverBankScopeLabel(teacher.river_bank_scope || "any");
     const digestLabel = teacher.digest_enabled ? "✓" : "—";
     const smmLabel = teacher.is_smm ? "✓" : "—";
-    tr.innerHTML = `<td>${escapeHtml(teacher.name || "—")}</td><td>${escapeHtml(tgLabel)}</td><td>${escapeHtml(bankLabel)}</td><td>${digestLabel}</td><td>${smmLabel}</td>`;
-    const td = document.createElement("td");
+
+    const card = document.createElement("article");
+    card.className = "admin-teacher-card";
+    card.innerHTML = `
+      <div class="admin-teacher-card__name">${escapeHtml(teacher.name || "—")}</div>
+      <dl class="admin-teacher-card__meta">
+        <div><dt>Telegram</dt><dd>${escapeHtml(tgLabel)}</dd></div>
+        <div><dt>Берег</dt><dd>${escapeHtml(bankLabel)}</dd></div>
+        <div><dt>Дайджest</dt><dd>${digestLabel}</dd></div>
+        <div><dt>SMM</dt><dd>${smmLabel}</dd></div>
+      </dl>
+    `;
+
+    const actions = document.createElement("div");
+    actions.className = "admin-teacher-card__actions";
 
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn--ghost btn--sm admin-teacher-row-edit";
-    editBtn.style.padding = "6px 10px";
     editBtn.textContent = "Змінити";
     editBtn.addEventListener("click", () => openTeacherEditModal(teacher));
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "btn btn--danger btn--sm";
-    delBtn.style.padding = "6px 10px";
-    delBtn.style.marginLeft = "6px";
     delBtn.textContent = "✕";
     delBtn.title = "Видалити";
+    delBtn.setAttribute("aria-label", "Видалити");
     delBtn.addEventListener("click", async () => {
       if (!confirm("Видалити цього викладача?")) return;
       clearDashMessages();
@@ -355,16 +360,13 @@ async function renderTeachersPanel() {
       showDashOk("Викладача видалено.");
     });
 
-    td.append(editBtn, delBtn);
-    tr.appendChild(td);
-    tbody.appendChild(tr);
+    actions.append(editBtn, delBtn);
+    card.appendChild(actions);
+    list.appendChild(card);
   }
 
-  const wrap = document.createElement("div");
-  wrap.className = "prices-table-wrap";
-  wrap.appendChild(tbl);
   root.innerHTML = "";
-  root.appendChild(wrap);
+  root.appendChild(list);
 }
 
 const KYIV_DATE_FMT = new Intl.DateTimeFormat("uk-UA", {
@@ -2831,15 +2833,12 @@ async function refreshDashboard() {
         resetPriceForm();
         resetSmmPriceForm();
         resetPlacePriceForm();
-        await renderPricesPanel();
-        await renderSmmPricesPanel();
-        await renderPlacePricesPanel();
+        await Promise.all([renderPricesPanel(), renderSmmPricesPanel(), renderPlacePricesPanel()]);
         break;
       case "places":
-        await loadLessonTypesIntoCache();
         closePlaceEditModal();
         closePlaceLessonModal();
-        await loadPlacesHtml();
+        await Promise.all([loadLessonTypesIntoCache(), loadPlacesHtml()]);
         break;
       case "teachers":
         resetTeacherCreateForm();
@@ -4170,7 +4169,7 @@ initStatsRangeControls();
 function wireSignOut(btn) {
   if (!btn) return;
   btn.addEventListener("click", async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     if (isLoginPage) showView("auth");
     else location.href = "./index.html";
   });

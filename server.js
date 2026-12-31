@@ -1486,8 +1486,10 @@ async function computeAdminStatsDashboard(supabaseAdmin, { fromIso, toIso, fromD
   // Pool = SMM fees actually deducted from non-SMM lessons only
   let totalSmm = 0;
 
-  for (const row of ctx.lessons) {
-    const fin = await computeLessonFinancialsForStats(supabaseAdmin, row, ctx);
+  const financials = await Promise.all(
+    ctx.lessons.map((row) => computeLessonFinancialsForStats(supabaseAdmin, row, ctx)),
+  );
+  for (const fin of financials) {
     if (!fin.isSmmTeacher) totalSmm += fin.smm;
     const teacherKey = fin.teacherId || fin.teacherName;
     const agg = byTeacher.get(teacherKey) || {
@@ -1549,30 +1551,28 @@ async function computeAdminStatsDashboard(supabaseAdmin, { fromIso, toIso, fromD
   const totalRent = teachers.reduce((sum, row) => sum + row.rent, 0);
   totalSmm = Math.round(totalSmm * 100) / 100;
 
+  const schedulePromise =
+    fromDate && toDate
+      ? supabaseAdmin.from("lesson_times").select("day_of_week, start_time").not("place_id", "is", null)
+      : Promise.resolve({ data: null, error: null });
+  let signupQuery = supabaseAdmin.from("website_signups").select("id", { count: "exact", head: true });
+  if (fromIso) signupQuery = signupQuery.gte("created_at", fromIso);
+  if (toIso) signupQuery = signupQuery.lte("created_at", toIso);
+
+  const [scheduleRes, signupRes] = await Promise.all([schedulePromise, signupQuery]);
+
   let totalScheduledLessons = null;
   if (fromDate && toDate) {
-    const { data: scheduleSlots, error: scheduleErr } = await supabaseAdmin
-      .from("lesson_times")
-      .select("day_of_week, start_time")
-      .not("place_id", "is", null);
-    if (scheduleErr) throw new Error(scheduleErr.message);
-    totalScheduledLessons = countScheduledLessonOccurrencesInRange(scheduleSlots || [], fromDate, toDate);
+    if (scheduleRes.error) throw new Error(scheduleRes.error.message);
+    totalScheduledLessons = countScheduledLessonOccurrencesInRange(scheduleRes.data || [], fromDate, toDate);
   }
 
   let websiteSignups = 0;
-  {
-    let signupQuery = supabaseAdmin
-      .from("website_signups")
-      .select("id", { count: "exact", head: true });
-    if (fromIso) signupQuery = signupQuery.gte("created_at", fromIso);
-    if (toIso) signupQuery = signupQuery.lte("created_at", toIso);
-    const { count, error: signupErr } = await signupQuery;
-    if (signupErr) {
-      // Table may not exist yet — keep dashboard usable
-      console.warn("website_signups count:", signupErr.message);
-    } else {
-      websiteSignups = Number(count) || 0;
-    }
+  if (signupRes.error) {
+    // Table may not exist yet — keep dashboard usable
+    console.warn("website_signups count:", signupRes.error.message);
+  } else {
+    websiteSignups = Number(signupRes.count) || 0;
   }
 
   return {
