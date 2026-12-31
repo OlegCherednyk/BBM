@@ -139,11 +139,11 @@ describe("weekly prompt copy", () => {
     assert.equal(html.includes(" · "), false);
 
     const keyboard = weeklyPromptKeyboard("https://mozok-tilo-ruh.kyiv.ua");
-    const buttons = keyboard.inline_keyboard.flat();
-    assert.equal(buttons.length, 1);
-    assert.equal(buttons[0].text, "Відкрити застосунок");
-    assert.equal(buttons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app?screen=schedule");
-    assert.equal(buttons.some((btn) => btn.callback_data), false);
+    assert.equal(keyboard.is_persistent, true);
+    assert.equal(keyboard.resize_keyboard, true);
+    assert.equal(keyboard.keyboard[0][0].text, "📱 Відкрити застосунок");
+    assert.equal(keyboard.keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.equal(keyboard.inline_keyboard, undefined);
   });
 });
 

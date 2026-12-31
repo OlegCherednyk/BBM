@@ -135,15 +135,14 @@ describe("registration", () => {
     const markups = contact.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
     assert.equal(
       markups.some((markup) => markup.remove_keyboard === true),
-      true,
-    );
-    const appButtons = markups.flatMap((markup) => markup.inline_keyboard?.flat() || []);
-    assert.equal(appButtons.length, 1);
-    assert.equal(appButtons[0].text, "Відкрити застосунок");
-    assert.equal(appButtons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
-    assert.equal(
-      markups.some((markup) => Array.isArray(markup.keyboard)),
       false,
+    );
+    const appButton = markups.flatMap((markup) => markup.keyboard?.flat() || []).find((btn) => btn.web_app);
+    assert.equal(appButton.text, "📱 Відкрити застосунок");
+    assert.equal(appButton.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.equal(
+      markups.some((markup) => markup.is_persistent === true && markup.resize_keyboard === true),
+      true,
     );
     assert.equal(
       contact.replies.some((row) => /берег/i.test(row.text)),
@@ -186,14 +185,14 @@ describe("registration", () => {
     const markups = ctx.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
     assert.equal(
       markups.some((markup) => markup.remove_keyboard === true),
-      true,
-    );
-    const appButtons = markups.flatMap((markup) => markup.inline_keyboard?.flat() || []);
-    assert.equal(appButtons[0].text, "Відкрити застосунок");
-    assert.equal(appButtons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
-    assert.equal(
-      markups.some((markup) => Array.isArray(markup.keyboard)),
       false,
+    );
+    const appButton = markups.flatMap((markup) => markup.keyboard?.flat() || []).find((btn) => btn.web_app);
+    assert.equal(appButton.text, "📱 Відкрити застосунок");
+    assert.equal(appButton.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.equal(
+      markups.some((markup) => markup.is_persistent === true),
+      true,
     );
     assert.equal(
       ctx.replies.some((row) => /як тебе звати|поділися контактом/i.test(row.text)),
@@ -250,9 +249,9 @@ describe("menu and booking", () => {
       const ctx = createCtx({ text: label });
       await handlers.handleText(ctx);
       const markups = ctx.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
-      const appButtons = markups.flatMap((markup) => markup.inline_keyboard?.flat() || []);
-      assert.equal(appButtons[0]?.text, "Відкрити застосунок", label);
-      assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app", label);
+      const appButton = markups.flatMap((markup) => markup.keyboard?.flat() || []).find((btn) => btn.web_app);
+      assert.equal(appButton?.text, "📱 Відкрити застосунок", label);
+      assert.equal(appButton?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app", label);
       assert.equal(
         ctx.replies.some((row) => /Дбайливий flow|Оплата скоро|7 з 8|Налаштування/.test(row.text)),
         false,
@@ -289,9 +288,10 @@ describe("menu and booking", () => {
     db.tables.teachers.push({ id: "t-1", name: "Віка", chat_id: "555" });
     const removed = createCtx({ text: "Написати педагогиням" });
     await handlers.handleText(removed);
-    const appButtons = removed.replies
-      .flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || []);
-    assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    const appButton = removed.replies
+      .flatMap((row) => row.extra?.reply_markup?.keyboard?.flat() || [])
+      .find((btn) => btn.web_app);
+    assert.equal(appButton?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(removed.telegram.sent.length, 0);
   });
 });
@@ -353,11 +353,11 @@ describe("weekly prompt", () => {
     assert.equal(telegram.sent.length, 1);
     assert.match(telegram.sent[0].text, /тиждень/i);
     assert.equal(telegram.sent[0].extra.parse_mode, "HTML");
-    const buttons = telegram.sent[0].extra.reply_markup.inline_keyboard.flat();
-    assert.equal(buttons.length, 1);
-    assert.equal(buttons[0].text, "Відкрити застосунок");
-    assert.equal(buttons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app?screen=schedule");
-    assert.equal(buttons.some((btn) => String(btn.callback_data || "").startsWith("crm:")), false);
+    const markup = telegram.sent[0].extra.reply_markup;
+    assert.equal(markup.is_persistent, true);
+    assert.equal(markup.keyboard[0][0].text, "📱 Відкрити застосунок");
+    assert.equal(markup.keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.equal(markup.inline_keyboard, undefined);
   });
 
   it("does not send weekly prompts when the flag is off", async () => {

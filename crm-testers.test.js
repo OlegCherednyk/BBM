@@ -171,9 +171,11 @@ describe("student bot tester mode", () => {
     const ctx = createCtx({ text: "Розклад" });
     const result = await handlers.handleText(ctx);
     assert.equal(result.handled, true);
-    const appButtons = ctx.replies.flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || []);
-    assert.equal(appButtons[0]?.text, "Відкрити застосунок");
-    assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    const appButton = ctx.replies
+      .flatMap((row) => row.extra?.reply_markup?.keyboard?.flat() || [])
+      .find((btn) => btn.web_app);
+    assert.equal(appButton?.text, "📱 Відкрити застосунок");
+    assert.equal(appButton?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
   });
 
   it("lets a tester use crm callbacks while the flag is off", async () => {
@@ -281,8 +283,10 @@ describe("tester teacher override", () => {
 
     const menu = createCtx({ from: owner, text: "Розклад" });
     assert.equal((await handlers.handleText(menu)).handled, true);
-    const appButtons = menu.replies.flatMap((row) => row.extra?.reply_markup?.inline_keyboard?.flat() || []);
-    assert.equal(appButtons[0]?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+    const appButton = menu.replies
+      .flatMap((row) => row.extra?.reply_markup?.keyboard?.flat() || [])
+      .find((btn) => btn.web_app);
+    assert.equal(appButton?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
 
     await handlers.handleCallback(createCtx({ from: owner, callbackData: "crm:book:missing" }));
     const session = db.tables.practice_sessions[0];

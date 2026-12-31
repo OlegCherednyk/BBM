@@ -189,6 +189,9 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /isVersionAtLeast/);
     assert.match(js, /data-go="rules"/);
     assert.match(js, /data-go="privacy"/);
+    assert.match(js, /BackButton/);
+    assert.match(js, /function inTelegram\(/);
+    assert.match(js, /inTelegram\(\)\s*\?\s*""/);
     assert.doesNotMatch(js, /href="\$\{rules\}"/);
     assert.doesNotMatch(js, /href="\$\{privacy\}"/);
     assert.match(js, /async function go\(screen\) \{[\s\S]*render\(\);[\s\S]*await loadWeek/);

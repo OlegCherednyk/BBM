@@ -5236,13 +5236,13 @@ if (bot) {
     return next();
   });
 
-  registerCrmStudentBot(bot, {
+  registerCrmWebAppBot(bot, {
     supabase: supabaseAdmin,
     env: process.env,
     siteUrl: wayforpaySiteUrl(),
   });
 
-  registerCrmWebAppBot(bot, {
+  registerCrmStudentBot(bot, {
     supabase: supabaseAdmin,
     env: process.env,
     siteUrl: wayforpaySiteUrl(),
