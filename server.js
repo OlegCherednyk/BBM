@@ -20,6 +20,8 @@ import { createRequireAdmin } from "./admin-auth.js";
 import { mountPublicStatic } from "./public-static.js";
 import { registerCrmStudentBot } from "./crm-student-bot.js";
 import { startCrmStudentCron } from "./crm-weekly-prompt.js";
+import { registerCrmWebApp } from "./crm-webapp.js";
+import { registerCrmWebAppBot } from "./crm-webapp-bot.js";
 import { applyVisitDiscount, discountForStudent, normalizeDiscount } from "./lesson-discount.js";
 import {
   handleWayforpayNotification,
@@ -227,6 +229,12 @@ function resolveGroupVoteChatIdForLessonPlace(riverBankRaw) {
 app.use("/api/wayforpay/service", express.raw({ type: () => true, limit: "1mb" }));
 app.use(["/open-day/return", "/open-day/paid.html", "/open-day/declined.html"], express.raw({ type: () => true, limit: "1mb" }));
 app.use(express.json());
+registerCrmWebApp(app, {
+  supabase: supabaseAdmin,
+  botToken,
+  env: process.env,
+  siteUrl: wayforpaySiteUrl(),
+});
 mountPublicStatic(app, __dirname);
 app.use("/api/admin", createRequireAdmin(supabaseAdmin));
 app.use("/api/telegram", createRequireAdmin(supabaseAdmin));
@@ -5225,6 +5233,12 @@ if (bot) {
   });
 
   registerCrmStudentBot(bot, {
+    supabase: supabaseAdmin,
+    env: process.env,
+    siteUrl: wayforpaySiteUrl(),
+  });
+
+  registerCrmWebAppBot(bot, {
     supabase: supabaseAdmin,
     env: process.env,
     siteUrl: wayforpaySiteUrl(),

@@ -9,7 +9,7 @@ const PUBLIC_ROOT_FILES = new Set([
   "subscription-utils.js",
 ]);
 
-const PUBLIC_DIR_ROOTS = ["/assets", "/admin", "/open-day"];
+const PUBLIC_DIR_ROOTS = ["/assets", "/admin", "/open-day", "/app"];
 const BLOCKED_EXTENSIONS = new Set([".md", ".sql", ".env", ".map"]);
 
 function normalizeUrlPath(urlPath) {
