@@ -141,7 +141,7 @@ describe("weekly prompt copy", () => {
     const keyboard = weeklyPromptKeyboard("https://mozok-tilo-ruh.kyiv.ua");
     assert.equal(keyboard.is_persistent, true);
     assert.equal(keyboard.resize_keyboard, true);
-    assert.equal(keyboard.keyboard[0][0].text, "📱 Відкрити застосунок");
+    assert.equal(keyboard.keyboard[0][0].text, "ЗАСТОСУНОК");
     assert.equal(keyboard.keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(keyboard.inline_keyboard, undefined);
   });
@@ -152,6 +152,10 @@ describe("menu", () => {
     assert.equal(resolveMenuAction("Розклад"), "schedule");
     assert.equal(resolveMenuAction("🗓 Розклад"), "schedule");
     assert.equal(resolveMenuAction("Написати педагогиням"), "removed_teachers");
+    assert.equal(resolveMenuAction("ЗАСТОСУНОК"), "app");
+    assert.equal(resolveMenuAction("📱 Відкрити застосунок"), "app");
+    assert.equal(resolveMenuAction("Відкрити застосунок"), "app");
+    assert.equal(resolveMenuAction("Застосунок"), "app");
   });
 });
 

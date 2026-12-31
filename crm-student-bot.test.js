@@ -138,7 +138,7 @@ describe("registration", () => {
       false,
     );
     const appButton = markups.flatMap((markup) => markup.keyboard?.flat() || []).find((btn) => btn.web_app);
-    assert.equal(appButton.text, "📱 Відкрити застосунок");
+    assert.equal(appButton.text, "ЗАСТОСУНОК");
     assert.equal(appButton.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(
       markups.some((markup) => markup.is_persistent === true && markup.resize_keyboard === true),
@@ -188,7 +188,7 @@ describe("registration", () => {
       false,
     );
     const appButton = markups.flatMap((markup) => markup.keyboard?.flat() || []).find((btn) => btn.web_app);
-    assert.equal(appButton.text, "📱 Відкрити застосунок");
+    assert.equal(appButton.text, "ЗАСТОСУНОК");
     assert.equal(appButton.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(
       markups.some((markup) => markup.is_persistent === true),
@@ -250,7 +250,7 @@ describe("menu and booking", () => {
       await handlers.handleText(ctx);
       const markups = ctx.replies.map((row) => row.extra?.reply_markup).filter(Boolean);
       const appButton = markups.flatMap((markup) => markup.keyboard?.flat() || []).find((btn) => btn.web_app);
-      assert.equal(appButton?.text, "📱 Відкрити застосунок", label);
+      assert.equal(appButton?.text, "ЗАСТОСУНОК", label);
       assert.equal(appButton?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app", label);
       assert.equal(
         ctx.replies.some((row) => /Дбайливий flow|Оплата скоро|7 з 8|Налаштування/.test(row.text)),
@@ -355,7 +355,7 @@ describe("weekly prompt", () => {
     assert.equal(telegram.sent[0].extra.parse_mode, "HTML");
     const markup = telegram.sent[0].extra.reply_markup;
     assert.equal(markup.is_persistent, true);
-    assert.equal(markup.keyboard[0][0].text, "📱 Відкрити застосунок");
+    assert.equal(markup.keyboard[0][0].text, "ЗАСТОСУНОК");
     assert.equal(markup.keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(markup.inline_keyboard, undefined);
   });

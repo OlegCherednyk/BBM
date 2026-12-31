@@ -174,7 +174,7 @@ describe("student bot tester mode", () => {
     const appButton = ctx.replies
       .flatMap((row) => row.extra?.reply_markup?.keyboard?.flat() || [])
       .find((btn) => btn.web_app);
-    assert.equal(appButton?.text, "📱 Відкрити застосунок");
+    assert.equal(appButton?.text, "ЗАСТОСУНОК");
     assert.equal(appButton?.web_app?.url, "https://mozok-tilo-ruh.kyiv.ua/app");
   });
 

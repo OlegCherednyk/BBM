@@ -23,7 +23,7 @@ import { startCrmStudentCron } from "./crm-weekly-prompt.js";
 import { registerCrmWebApp } from "./crm-webapp.js";
 import { mountStudioLegalPages } from "./studio-legal.js";
 import { registerAdminLessonTypeRoutes } from "./admin-lesson-types.js";
-import { registerCrmWebAppBot } from "./crm-webapp-bot.js";
+import { refreshStudentMenuButtons, registerCrmWebAppBot } from "./crm-webapp-bot.js";
 import { applyVisitDiscount, discountForStudent, normalizeDiscount } from "./lesson-discount.js";
 import {
   handleWayforpayNotification,
@@ -5443,6 +5443,14 @@ if (bot) {
       clearTimeout(botLaunchDiagnosticTimeout);
       console.log("Telegram bot polling started");
       console.log("[lesson-vote-scheduler] bot launch status=ok");
+      refreshStudentMenuButtons({
+        supabase: supabaseAdmin,
+        telegram: bot.telegram,
+        env: process.env,
+        siteUrl: wayforpaySiteUrl(),
+      }).catch((e) => {
+        console.error("[crm-app] startup menu refresh failed:", e?.description || e?.message || e);
+      });
       syncTelegramChatsFromUpdates().catch((e) =>
         console.error("Initial Telegram chat discovery:", e?.description || e?.message || e)
       );

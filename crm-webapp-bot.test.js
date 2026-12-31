@@ -7,6 +7,7 @@ import {
   APP_MENU_BUTTON_TEXT,
   STUDENT_BOT_COMMANDS,
   applyStudentBotCommands,
+  applyDefaultMenuButton,
   applyStudentMenuButton,
   openAppInlineKeyboard,
   registerCrmWebAppBot,
@@ -62,8 +63,8 @@ describe("student Mini App bot hook", () => {
   it("exposes a web_app inline button with the studio label", () => {
     const keyboard = openAppInlineKeyboard("https://mozok-tilo-ruh.kyiv.ua");
     const button = keyboard.inline_keyboard[0][0];
-    assert.equal(button.text, "📱 Відкрити застосунок");
-    assert.equal(APP_MENU_BUTTON_TEXT, "📱 Відкрити застосунок");
+    assert.equal(button.text, "ЗАСТОСУНОК");
+    assert.equal(APP_MENU_BUTTON_TEXT, "ЗАСТОСУНОК");
     assert.equal(button.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     assert.equal(keyboard.inline_keyboard.length, 1);
     assert.equal(keyboard.inline_keyboard[0].length, 1);
@@ -89,7 +90,7 @@ describe("student Mini App bot hook", () => {
       const enabledCall = stub.calls.find((row) => row.method === "setChatMenuButton");
       assert.equal(enabledCall.payload.chat_id, 617431901);
       assert.equal(enabledCall.payload.menu_button.type, "web_app");
-      assert.equal(enabledCall.payload.menu_button.text, "Застосунок");
+      assert.equal(enabledCall.payload.menu_button.text, "ЗАСТОСУНОК");
       assert.equal(enabledCall.payload.menu_button.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
 
       await applyStudentMenuButton(telegram, {
@@ -99,7 +100,24 @@ describe("student Mini App bot hook", () => {
       });
       const disabledCall = stub.calls.filter((row) => row.method === "setChatMenuButton").at(-1);
       assert.equal(disabledCall.payload.chat_id, 222);
-      assert.equal(disabledCall.payload.menu_button.type, "default");
+      assert.equal(disabledCall.payload.menu_button.type, "commands");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  it("sets the default chat menu button to ЗАСТОСУНОК on startup", async () => {
+    const stub = stubTelegramApi();
+    try {
+      const telegram = new Telegram("000:TEST");
+      await applyDefaultMenuButton(telegram, {
+        siteUrl: "https://mozok-tilo-ruh.kyiv.ua",
+      });
+      const call = stub.calls.find((row) => row.method === "setChatMenuButton");
+      assert.equal(call.payload.chat_id, undefined);
+      assert.equal(call.payload.menu_button.type, "web_app");
+      assert.equal(call.payload.menu_button.text, "ЗАСТОСУНОК");
+      assert.equal(call.payload.menu_button.web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
     } finally {
       stub.restore();
     }
@@ -136,7 +154,7 @@ describe("student Mini App bot hook", () => {
     assert.equal(keyboard.resize_keyboard, true);
     assert.equal(keyboard.keyboard.length, 1);
     assert.equal(keyboard.keyboard[0].length, 1);
-    assert.equal(keyboard.keyboard[0][0].text, "📱 Відкрити застосунок");
+    assert.equal(keyboard.keyboard[0][0].text, "ЗАСТОСУНОК");
     assert.equal(keyboard.keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
   });
 
@@ -181,7 +199,7 @@ describe("student Mini App bot hook", () => {
       assert.ok(menu, "expected setChatMenuButton on /start");
       assert.equal(menu.payload.chat_id, 617431902);
       assert.equal(menu.payload.menu_button.type, "web_app");
-      assert.equal(menu.payload.menu_button.text, "Застосунок");
+      assert.equal(menu.payload.menu_button.text, "ЗАСТОСУНОК");
       assert.ok(commands, "expected setMyCommands on /start");
       assert.deepEqual(
         commands.payload.commands.map((row) => row.command),
