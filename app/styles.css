@@ -470,13 +470,14 @@ input[type="text"], input[type="tel"] {
   background: #fffaf6;
 }
 .price-tier {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 12px 14px;
 }
 .price-tier > div { min-width: 0; }
+.price-tier .price-buy { grid-column: 2; justify-self: end; }
 .price-tier__label { margin: 0; font-size: 15px; font-weight: 550; }
 .price-tier__included { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
 .price-tier strong, .price-pack strong, .price-pack__per {
@@ -487,6 +488,7 @@ input[type="text"], input[type="tel"] {
 .price-tier strong { font-size: 18px; font-weight: 700; }
 .price-pack strong { font-size: 22px; font-weight: 700; line-height: 1; }
 .price-pack { padding: 14px; display: grid; gap: 8px; }
+.price-pack .price-buy { justify-self: end; }
 .price-pack.is-best { background: #fff1ea; border-color: #70872c; }
 .price-pack__top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .price-pack__title { margin: 0; font-size: 20px; font-weight: 520; }
@@ -508,13 +510,23 @@ input[type="text"], input[type="tel"] {
   font-weight: 700;
 }
 .price-pill--best { background: var(--brown); }
-.price-drop {
-  margin: -2px 0;
-  text-align: center;
-  color: #5e6c23;
+.price-buy {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--brown);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 650;
+}
+.price-buy--best { background: #5e6c23; }
+.purchase-sheet__price {
+  margin: 0;
   font-family: "Martian Mono", monospace;
   font-stretch: 75%;
-  font-size: 12px;
+  font-size: 22px;
+  font-weight: 700;
 }
 .price-terms { gap: 6px; color: var(--text); font-size: 14px; }
 .price-chips { display: flex; flex-wrap: wrap; gap: 6px; }

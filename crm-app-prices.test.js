@@ -25,13 +25,10 @@ describe("buildAppPriceCatalog", () => {
     const twelve = catalog.packages.find((row) => row.id === "abon12");
     assert.equal(four.perPractice, 500);
     assert.equal(four.discountPct, 9);
-    assert.equal(four.dropVsPreviousPct, null);
     assert.equal(eight.perPractice, 450);
     assert.equal(eight.discountPct, 18);
-    assert.equal(eight.dropVsPreviousPct, 10);
     assert.equal(twelve.perPractice, 400);
     assert.equal(twelve.discountPct, 27);
-    assert.equal(twelve.dropVsPreviousPct, 11);
     assert.equal(twelve.bestValue, true);
     assert.equal(eight.bestValue, false);
     assert.equal(catalog.singles.find((row) => row.id === "contemporary").amount, 650);

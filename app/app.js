@@ -519,6 +519,26 @@ function formatUah(amount) {
   return `${Number(amount).toLocaleString("uk-UA")} грн`;
 }
 
+function priceBuyButton(row) {
+  return `<button class="price-buy${row.bestValue ? " price-buy--best" : ""}" type="button" data-buy="${row.id}">Купити</button>`;
+}
+
+function findPriceItem(packageId) {
+  const catalog = state.prices || {};
+  return [...(catalog.singles || []), ...(catalog.packages || [])].find((row) => row.id === packageId) || null;
+}
+
+function startPurchase(packageId) {
+  const item = findPriceItem(packageId);
+  if (!item) return;
+  openSheet(`
+    <h2 id="sheet-title">${item.title}</h2>
+    <p class="purchase-sheet__price">${formatUah(item.amount)}</p>
+    <p class="body">Онлайн-оплата з’явиться скоро. Зараз оплата в студії перед практикою.</p>
+    <button class="btn" id="sheet-close" type="button">Зрозуміло</button>`);
+  document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
+}
+
 function renderPrices() {
   const catalog = state.prices || {};
   const singles = catalog.singles || [];
@@ -539,6 +559,7 @@ function renderPrices() {
                 <p class="price-tier__included">${row.included}</p>
               </div>
               <strong>${formatUah(row.amount)}</strong>
+              ${priceBuyButton(row)}
             </li>`,
           )
           .join("")}
@@ -549,13 +570,9 @@ function renderPrices() {
       <p class="price-card__lead">На всі напрями.</p>
       <ul class="price-pack-list">
         ${packages
-          .map((row, index) => {
-            const drop =
-              index > 0 && row.dropVsPreviousPct
-                ? `<li class="price-drop">−${row.dropVsPreviousPct}% до попереднього</li>`
-                : "";
+          .map((row) => {
             const per = row.perPractice != null ? `${formatUah(row.perPractice)} / практика` : "";
-            return `${drop}<li class="price-pack${row.bestValue ? " is-best" : ""}">
+            return `<li class="price-pack${row.bestValue ? " is-best" : ""}">
               <div class="price-pack__top">
                 <p class="price-pack__title">${row.title}</p>
                 <strong>${formatUah(row.amount)}</strong>
@@ -566,6 +583,7 @@ function renderPrices() {
                 ${row.bestValue ? `<span class="price-pill price-pill--best">Найвигідніше</span>` : ""}
               </div>
               ${row.included ? `<p class="price-pack__note">${row.included}</p>` : ""}
+              ${priceBuyButton(row)}
             </li>`;
           })
           .join("")}
@@ -659,6 +677,9 @@ function openFilterSheet() {
 function bindScreen() {
   document.querySelectorAll("[data-go]").forEach((button) => {
     button.addEventListener("click", () => go(button.dataset.go));
+  });
+  document.querySelectorAll("[data-buy]").forEach((button) => {
+    button.addEventListener("click", () => startPurchase(button.dataset.buy));
   });
   document.getElementById("bank-select")?.addEventListener("change", async (event) => {
     state.bank = event.target.value;

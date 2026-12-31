@@ -15,12 +15,6 @@ function discountPct(per, single) {
   return Math.round((1 - per / single) * 100);
 }
 
-function dropVsPrevious(per, previousPer) {
-  if (!per || !previousPer) return null;
-  const drop = Math.round((1 - per / previousPer) * 100);
-  return drop > 0 ? drop : null;
-}
-
 export function buildAppPriceCatalog(priceRows, directions = []) {
   const picked = pickPublicPrices(priceRows);
   const single = money(picked.singleHour);
@@ -56,22 +50,18 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
     { id: "unlimited", title: "Безліміт", visits: null, amount: picked.unlimited, freezeDays: freezeUnlimited },
   ].filter((row) => row.amount != null);
 
-  let previousPer = null;
   const packages = defs.map((row) => {
     const per = perPractice(row.amount, row.visits);
-    const item = {
+    return {
       id: row.id,
       title: row.title,
       amount: row.amount,
       visits: row.visits,
       perPractice: per,
       discountPct: discountPct(per, single),
-      dropVsPreviousPct: dropVsPrevious(per, previousPer),
       bestValue: false,
       included: row.visits ? "" : `Скільки завгодно за ${validity} днів, заморозка ${row.freezeDays} днів.`,
     };
-    if (per) previousPer = per;
-    return item;
   });
 
   const finite = packages.filter((row) => row.perPractice != null);
