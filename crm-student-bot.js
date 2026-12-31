@@ -99,6 +99,10 @@ export function createStudentBotHandlers({
   async function requireEnabled(ctx) {
     if (!isPrivate(ctx) || !supabase) return { enabled: false };
     const flag = await flagState();
+    const testers = collectCrmTesters({ env, settings: flag.settings });
+    if (isCrmTester(ctx.from, testers)) {
+      return { ...flag, enabled: true };
+    }
     if (await isTeacherTelegramUser(supabase, ctx.from?.id)) {
       return { ...flag, enabled: false, teacher: true };
     }

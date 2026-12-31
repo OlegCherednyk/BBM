@@ -243,6 +243,141 @@ describe("teacher /start safety", () => {
   });
 });
 
+describe("tester teacher override", () => {
+  const owner = { id: 617431901, first_name: "Олег", username: "Olegaa" };
+  const teacherRow = { id: "t-test", name: "Тест", chat_id: "617431901" };
+
+  it("gives a tester who is also a teacher the full private student flow", async () => {
+    const { db, handlers } = setup({
+      flagOn: false,
+      testers: ["617431901", "@Olegaa"],
+      teachers: [teacherRow],
+    });
+    const start = createCtx({ from: owner, text: "/start", startPayload: "" });
+    assert.equal((await handlers.handleStart(start)).handled, true);
+    assert.match(start.replies[0].text, /Вік/);
+
+    const name = createCtx({ from: owner, text: "Олег" });
+    assert.equal((await handlers.handleText(name)).handled, true);
+    assert.match(name.replies[0].text, /телефон|контакт/i);
+
+    const contact = createCtx({
+      from: owner,
+      contact: { phone_number: "+380501112233", user_id: 617431901, first_name: "Олег" },
+    });
+    assert.equal((await handlers.handleContact(contact)).handled, true);
+    const student = db.tables.students.find((row) => Number(row.telegram_user_id) === 617431901);
+    assert.ok(student);
+
+    const menu = createCtx({ from: owner, text: "Розклад" });
+    assert.equal((await handlers.handleText(menu)).handled, true);
+    assert.match(menu.replies[0].text, /Дбайливий flow|розклад/i);
+
+    const session = db.tables.practice_sessions[0];
+    const callback = createCtx({ from: owner, callbackData: `crm:book:${session.id}` });
+    assert.equal((await handlers.handleCallback(callback)).handled, true);
+
+    const week = createCtx({ from: owner, text: "/crm_test_week" });
+    const reminder = createCtx({ from: owner, text: "/crm_test_reminder" });
+    assert.equal((await handlers.handleCrmTestWeek(week)).handled, true);
+    assert.equal((await handlers.handleCrmTestReminder(reminder)).handled, true);
+    assert.equal(week.telegram.sent.length, 1);
+    assert.equal(reminder.telegram.sent.length, 1);
+  });
+
+  it("keeps the teacher flow for a non-tester teacher when the global flag is on", async () => {
+    const { handlers } = setup({
+      flagOn: true,
+      testers: ["999"],
+      teachers: [{ id: "t-1", name: "Віка", chat_id: "111" }],
+    });
+    const start = createCtx({ text: "/start", startPayload: "" });
+    const text = createCtx({ text: "Розклад" });
+    const contact = createCtx({
+      contact: { phone_number: "+380501234567", user_id: 111, first_name: "Олена" },
+    });
+    const callback = createCtx({ callbackData: "crm:book:missing" });
+    assert.equal((await handlers.handleStart(start)).handled, false);
+    assert.equal((await handlers.handleText(text)).handled, false);
+    assert.equal((await handlers.handleContact(contact)).handled, false);
+    assert.equal((await handlers.handleCallback(callback)).handled, false);
+    assert.equal(start.replies.length, 0);
+    assert.equal(text.replies.length, 0);
+  });
+
+  it("falls through for a non-tester non-teacher when the flag is off", async () => {
+    const { handlers } = setup({
+      flagOn: false,
+      testers: ["617431901"],
+      teachers: [teacherRow],
+    });
+    const start = createCtx({ text: "/start", startPayload: "" });
+    const text = createCtx({ text: "Розклад" });
+    assert.equal((await handlers.handleStart(start)).handled, false);
+    assert.equal((await handlers.handleText(text)).handled, false);
+    assert.equal(start.replies.length, 0);
+  });
+
+  it("still sends weekly prompts to a registered tester who is also a teacher", async () => {
+    const db = createMemoryCrmDb();
+    db.tables.app_settings.push({ key: "crm_v2_enabled", value: false });
+    db.tables.app_settings.push({ key: "crm_v2_testers", value: ["617431901"] });
+    db.tables.teachers.push(teacherRow);
+    seedRegisteredStudent(db, {
+      id: "stu-owner",
+      telegramUserId: 617431901,
+      username: "Olegaa",
+    });
+    db.tables.places.push({ id: "place-right", river_bank: "Правий берег", capacity: 6 });
+    db.tables.lesson_types.push({
+      id: "lt-flow",
+      slug: "gentle_flow",
+      name: "Дбайливий flow",
+      online_allowed: false,
+    });
+    db.tables.crm_schedule_slots.push({
+      id: "slot-mon-flow",
+      river_bank: "right",
+      lesson_type_slug: "gentle_flow",
+      day_of_week: 1,
+      start_time: "18:00:00",
+      duration_minutes: 60,
+      effective_from: "2027-01-04",
+    });
+    const telegram = {
+      sent: [],
+      async sendMessage(chatId, text, extra) {
+        this.sent.push({ chatId, text, extra });
+      },
+    };
+    const weekly = await sendWeeklyPrompts({
+      supabase: db,
+      telegram,
+      now: new Date("2027-01-03T10:00:00.000Z"),
+      env: {},
+    });
+    const reminder = await sendWeeklyPrompts({
+      supabase: db,
+      telegram,
+      now: new Date("2027-01-04T07:00:00.000Z"),
+      env: {},
+      kind: "weekly_reminder",
+    });
+    assert.equal(weekly.sent, 1);
+    assert.equal(reminder.sent, 1);
+    assert.equal(telegram.sent[0].chatId, 617431901);
+    assert.equal(telegram.sent[1].chatId, 617431901);
+  });
+
+  it("does not route outbound teacher digests, polls or signups through the student bot", () => {
+    const serverJs = readFileSync(new URL("./server.js", import.meta.url), "utf8");
+    assert.equal(serverJs.includes("registerCrmStudentBot"), true);
+    assert.match(serverJs, /teachers/);
+    assert.match(serverJs, /chat_id/);
+    assert.equal(serverJs.includes("isTeacherTelegramUser"), false);
+  });
+});
+
 describe("weekly cron tester audience", () => {
   function weeklyDb({ flagOn, testers }) {
     const db = createMemoryCrmDb();
