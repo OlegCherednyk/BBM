@@ -5803,3 +5803,34 @@ pre {
   .event-visitor__meta { text-align: left; }
   .event-row { align-items: flex-start; }
 }
+
+/* ── LESSON TYPE INTENSITY ── */
+.admin-intensity {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.admin-intensity.intensity--1 { --intensity: #cdaa8e; }
+.admin-intensity.intensity--2 { --intensity: #70872c; }
+.admin-intensity.intensity--3 { --intensity: #351d13; }
+.admin-intensity__dot {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid #8a6a52;
+  background: transparent;
+  cursor: pointer;
+}
+.admin-intensity__dot.is-on {
+  background: var(--intensity, #70872c);
+  border-color: var(--intensity, #70872c);
+}
+.admin-intensity.intensity--1 .admin-intensity__dot.is-on {
+  border-color: #8a6a52;
+}
+.admin-intensity__dot:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 2px;
+}
