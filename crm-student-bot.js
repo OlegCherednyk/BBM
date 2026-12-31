@@ -1,4 +1,3 @@
-import { DateTime } from "luxon";
 import { parseStartParam } from "./crm-start-param.js";
 import { readCrmFlag, textSetting } from "./crm-settings.js";
 import {
@@ -13,12 +12,11 @@ import {
   cancelHoursFromSettings,
   cancelPracticeBooking,
   defaultBookingFormat,
-  describeSubscriptionForStudent,
   onlineWeightFromSettings,
   paymentStubText,
   remainingForSubscription,
 } from "./crm-booking.js";
-import { KYIV_TZ, listUpcomingSessions } from "./crm-sessions.js";
+import { listUpcomingSessions } from "./crm-sessions.js";
 import {
   findStudentByTelegram,
   isRegisteredStudent,
@@ -28,11 +26,9 @@ import {
   registerOrLinkStudent,
   savePreferences,
 } from "./crm-student-store.js";
+import { openAppInlineKeyboard } from "./crm-webapp-bot.js";
 import {
-  MENU_BUTTONS,
-  askBankHtml,
   askPhoneHtml,
-  bankKeyboard,
   banksLabelFromPrefs,
   bookingConfirmHtml,
   cancelDoneHtml,
@@ -42,17 +38,15 @@ import {
   directionsKeyboard,
   escapeHtml,
   formatMyWeekHtml,
-  formatOfferHtml,
   formatPickHtml,
   formatScheduleHtml,
   formatWeeklyPromptHtml,
   greetingHtmlWithSite,
   htmlOptions,
   isMenuLabel,
-  mainMenuKeyboard,
   myWeekKeyboard,
-  pricesHtml,
-  resolveMenuAction,
+  openAppHintHtml,
+  removeKeyboard,
   scheduleKeyboard,
   sessionBankKey,
   settingsHtml,
@@ -60,11 +54,8 @@ import {
   thanksNameHtml,
   weeklyChoiceHtml,
   weeklyChoiceKeyboard,
-  weeklyPromptKeyboard,
   welcomeBackHtml,
 } from "./crm-student-copy.js";
-
-export { MENU_BUTTONS, mainMenuKeyboard };
 
 function isPrivate(ctx) {
   return ctx.chat?.type === "private";
@@ -118,6 +109,7 @@ export function createStudentBotHandlers({
       kind,
       onlyTelegramUserId: ctx.from.id,
       skipDedup: true,
+      siteUrl,
     });
     return { handled: true };
   }
@@ -163,8 +155,11 @@ export function createStudentBotHandlers({
     }
   }
 
-  async function showMenu(ctx, text) {
-    await replyHtml(ctx, text, { reply_markup: mainMenuKeyboard() });
+  async function showAppHome(ctx, text, { screen } = {}) {
+    await replyHtml(ctx, text, { reply_markup: removeKeyboard() });
+    await replyHtml(ctx, openAppHintHtml(), {
+      reply_markup: openAppInlineKeyboard(siteUrl, { screen }),
+    });
   }
 
   async function upcoming(settings) {
@@ -200,29 +195,14 @@ export function createStudentBotHandlers({
     const student = await currentStudent(ctx);
     if (isRegisteredStudent(student)) {
       await markBotStarted(supabase, student, payload.source);
-      await showMenu(ctx, welcomeBackHtml(student.display_name));
-      if (payload.sessionId) {
-        await offerSession(ctx, payload.sessionId, flag.settings);
-      }
+      await showAppHome(ctx, welcomeBackHtml(student.display_name), {
+        screen: payload.sessionId ? "schedule" : undefined,
+      });
       return { handled: true };
     }
     st.step = "name";
     await replyHtml(ctx, greetingHtmlWithSite(siteUrl));
     return { handled: true };
-  }
-
-  async function offerSession(ctx, sessionId, settings) {
-    const sessions = await upcoming(settings);
-    const session = sessions.find((row) => row.id === sessionId);
-    if (!session) {
-      await replyHtml(ctx, "Цієї практики вже немає в найближчому розкладі.");
-      return;
-    }
-    await replyHtml(ctx, formatOfferHtml(session), {
-      reply_markup: {
-        inline_keyboard: [[{ text: "Записатися", callback_data: `crm:book:${session.id}` }]],
-      },
-    });
   }
 
   async function handleContact(ctx) {
@@ -247,11 +227,11 @@ export function createStudentBotHandlers({
       phone: contact.phone_number,
       source: st.source || null,
     });
-    st.step = "bank";
+    st.step = null;
     st.studentId = student.id;
-    await replyHtml(ctx, askBankHtml(), { reply_markup: bankKeyboard() });
-    await showMenu(ctx, thanksNameHtml(student.display_name));
-    if (st.sessionId) await offerSession(ctx, st.sessionId, flag.settings);
+    await showAppHome(ctx, thanksNameHtml(student.display_name), {
+      screen: st.sessionId ? "schedule" : undefined,
+    });
     return { handled: true };
   }
 
@@ -296,32 +276,6 @@ export function createStudentBotHandlers({
     });
   }
 
-  async function showSubscription(ctx, student) {
-    const subscription = await loadActiveSubscription(supabase, student.id);
-    const { data: bookings } = await supabase.from("bookings").select("*").eq("student_id", student.id);
-    let planName = null;
-    if (subscription?.plan_id) {
-      const plan = await supabase
-        .from("subscription_plans")
-        .select("*")
-        .eq("id", subscription.plan_id)
-        .maybeSingle();
-      planName = plan.data?.name || null;
-    }
-    const today = DateTime.fromJSDate(now(), { zone: KYIV_TZ }).toISODate();
-    const text = describeSubscriptionForStudent({
-      subscription,
-      planName,
-      bookings: bookings || [],
-      today,
-    });
-    await replyHtml(ctx, text);
-  }
-
-  async function showPrices(ctx) {
-    await replyHtml(ctx, pricesHtml());
-  }
-
   async function showSettings(ctx, student, settings, { edit = false } = {}) {
     const prefs = await loadPreferences(supabase, student.id);
     const weeklyOn = prefs.weekly_request !== false;
@@ -346,7 +300,7 @@ export function createStudentBotHandlers({
   async function showWeeklyList(ctx, student, settings, { page = 0, kind = "weekly_request" } = {}) {
     const mine = await filteredWeeklySessions(student, settings);
     await editOrReply(ctx, formatWeeklyPromptHtml(mine, { kind, page }), {
-      reply_markup: weeklyPromptKeyboard(mine, { page }),
+      reply_markup: openAppInlineKeyboard(siteUrl, { screen: "schedule" }),
     });
   }
 
@@ -372,33 +326,7 @@ export function createStudentBotHandlers({
       return { handled: true };
     }
 
-    const action = resolveMenuAction(text);
-    if (action === "schedule") {
-      await showSchedule(ctx, flag.settings);
-      return { handled: true };
-    }
-    if (action === "week") {
-      await showMyWeek(ctx, student);
-      return { handled: true };
-    }
-    if (action === "subscription") {
-      await showSubscription(ctx, student);
-      return { handled: true };
-    }
-    if (action === "pay") {
-      await showPrices(ctx);
-      return { handled: true };
-    }
-    if (action === "settings") {
-      await showSettings(ctx, student, flag.settings);
-      return { handled: true };
-    }
-    if (action === "removed_teachers") {
-      await showMenu(ctx, "Цю кнопку прибрано з меню. Обери дію нижче.");
-      return { handled: true };
-    }
-
-    await showMenu(ctx, "Обери дію в меню.");
+    await showAppHome(ctx, "Розклад, записи, абонемент і оплата тепер у застосунку.");
     return { handled: true };
   }
 

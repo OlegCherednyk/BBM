@@ -5447,7 +5447,12 @@ if (bot) {
           console.error("Telegram chat discovery tick:", e?.description || e?.message || e)
         );
       }, SCHEDULER_TICK_MS);
-      startCrmStudentCron({ supabase: supabaseAdmin, bot, env: process.env });
+      startCrmStudentCron({
+        supabase: supabaseAdmin,
+        bot,
+        env: process.env,
+        siteUrl: wayforpaySiteUrl(),
+      });
       if (supabaseAdmin) {
         console.log("[lesson-vote-scheduler] init status=ok (supabase=connected, tick_interval_ms=60000)");
         voteHydrationPromise.catch((e) => console.error("hydrateOpenLessonVotesFromDb:", e));

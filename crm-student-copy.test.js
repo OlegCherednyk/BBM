@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   BUTTON_MAX,
-  MENU_BUTTONS,
   PAGE_SIZE,
   escapeHtml,
   bookingConfirmHtml,
@@ -14,7 +13,6 @@ import {
   weeklyChoiceHtml,
   freeSpotsLabel,
   htmlOptions,
-  mainMenuKeyboard,
   resolveMenuAction,
   scheduleKeyboard,
   weeklyPromptKeyboard,
@@ -128,7 +126,7 @@ describe("schedule copy", () => {
 });
 
 describe("weekly prompt copy", () => {
-  it("uses a two-step keyboard: pick a practice, then choose a format", () => {
+  it("lists the week in text and opens booking in the Mini App", () => {
     const sessions = [
       session({ id: "s1", startsAt: "2027-01-04T16:00:00.000Z", online: true }),
       session({ id: "s2", startsAt: "2027-01-05T07:00:00.000Z", name: "Стретчинг" }),
@@ -140,29 +138,17 @@ describe("weekly prompt copy", () => {
     assert.match(html, /💻 Можна онлайн/);
     assert.equal(html.includes(" · "), false);
 
-    const keyboard = weeklyPromptKeyboard(sessions, { page: 0 });
-    const labels = keyboard.inline_keyboard.flat().map((btn) => btn.text);
-    assert.equal(labels.includes("Буду"), false);
-    assert.equal(labels.includes("Не цього разу"), false);
-    assert.ok(keyboard.inline_keyboard.flat().some((btn) => btn.callback_data === "crm:wpick:s1"));
-    assert.ok(labels.includes("Як минулого тижня"));
-    for (const row of keyboard.inline_keyboard) {
-      assert.ok(row.length <= 2);
-    }
+    const keyboard = weeklyPromptKeyboard("https://mozok-tilo-ruh.kyiv.ua");
+    const buttons = keyboard.inline_keyboard.flat();
+    assert.equal(buttons.length, 1);
+    assert.equal(buttons[0].text, "Відкрити застосунок");
+    assert.equal(buttons[0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app?screen=schedule");
+    assert.equal(buttons.some((btn) => btn.callback_data), false);
   });
 });
 
 describe("menu", () => {
-  it("uses a two-column emoji keyboard and still routes old labels", () => {
-    const keyboard = mainMenuKeyboard();
-    assert.equal(keyboard.resize_keyboard, true);
-    assert.equal(keyboard.keyboard.length, 3);
-    assert.deepEqual(
-      keyboard.keyboard.map((row) => row.length),
-      [2, 2, 1],
-    );
-    assert.deepEqual(keyboard.keyboard.flat().map((btn) => btn.text), MENU_BUTTONS);
-    assert.equal(MENU_BUTTONS.includes("Написати педагогиням"), false);
+  it("still recognizes leftover reply-keyboard labels so they can open the Mini App", () => {
     assert.equal(resolveMenuAction("Розклад"), "schedule");
     assert.equal(resolveMenuAction("🗓 Розклад"), "schedule");
     assert.equal(resolveMenuAction("Написати педагогиням"), "removed_teachers");

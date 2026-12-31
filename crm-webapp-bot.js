@@ -6,22 +6,29 @@ import {
   isTeacherTelegramUser,
 } from "./crm-testers.js";
 
-export const APP_MENU_BUTTON_TEXT = "📱 Відкрити застосунок";
+export const APP_MENU_BUTTON_TEXT = "Відкрити застосунок";
+export const STUDENT_BOT_COMMANDS = [
+  { command: "start", description: "Почати" },
+  { command: "app", description: "Застосунок" },
+];
 
 const appliedMenu = new Map();
+const appliedCommands = new Map();
 
-export function studentAppUrl(siteUrl) {
+export function studentAppUrl(siteUrl, screen) {
   const origin = String(siteUrl || "https://mozok-tilo-ruh.kyiv.ua").replace(/\/$/, "");
-  return `${origin}/app`;
+  const base = `${origin}/app`;
+  if (!screen) return base;
+  return `${base}?screen=${encodeURIComponent(screen)}`;
 }
 
-export function openAppInlineKeyboard(siteUrl) {
+export function openAppInlineKeyboard(siteUrl, { screen } = {}) {
   return {
     inline_keyboard: [
       [
         {
           text: APP_MENU_BUTTON_TEXT,
-          web_app: { url: studentAppUrl(siteUrl) },
+          web_app: { url: studentAppUrl(siteUrl, screen) },
         },
       ],
     ],
@@ -48,6 +55,26 @@ export async function applyStudentMenuButton(telegram, { chatId, enabled, siteUr
   }
 }
 
+export async function applyStudentBotCommands(telegram, { chatId, enabled }) {
+  if (chatId == null) return;
+  const key = String(chatId);
+  const next = enabled ? "student" : "default";
+  if (appliedCommands.get(key) === next) return;
+  const scope = { type: "chat", chat_id: chatId };
+  try {
+    if (enabled) {
+      if (!telegram?.setMyCommands) return;
+      await telegram.setMyCommands(STUDENT_BOT_COMMANDS, { scope });
+    } else {
+      if (!telegram?.deleteMyCommands) return;
+      await telegram.deleteMyCommands({ scope });
+    }
+    appliedCommands.set(key, next);
+  } catch (error) {
+    console.warn("[crm-app] student commands failed:", error?.description || error?.message || error);
+  }
+}
+
 export async function isStudentAppEnabled({ supabase, env = process.env, user } = {}) {
   if (!supabase || !user) return false;
   const flag = await readCrmFlag({ supabase, env });
@@ -67,6 +94,10 @@ export function registerCrmWebAppBot(bot, { supabase, env = process.env, siteUrl
         chatId: ctx.chat.id,
         enabled,
         siteUrl,
+      });
+      await applyStudentBotCommands(ctx.telegram, {
+        chatId: ctx.chat.id,
+        enabled,
       });
     }
     return next();
