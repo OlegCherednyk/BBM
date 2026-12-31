@@ -15,16 +15,10 @@ function discountPct(per, single) {
   return Math.round((1 - per / single) * 100);
 }
 
-function directionsLine(directions) {
-  const names = (directions || []).map((row) => row.name).filter(Boolean);
-  if (!names.length) return "Усі напрями студії.";
-  return `Напрями: ${names.join(", ")}.`;
-}
-
-function onlineLine(directions) {
-  const online = (directions || []).filter((row) => row.online_allowed).map((row) => row.name);
-  if (!online.length) return "Онлайн лише там, де напрям це дозволяє.";
-  return `Студія і онлайн, де дозволено: ${online.join(", ")}.`;
+function dropVsPrevious(per, previousPer) {
+  if (!per || !previousPer) return null;
+  const drop = Math.round((1 - per / previousPer) * 100);
+  return drop > 0 ? drop : null;
 }
 
 export function buildAppPriceCatalog(priceRows, directions = []) {
@@ -33,26 +27,25 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
   const validity = DEFAULT_CRM_RULES.subscriptionDurationDays;
   const freeze = DEFAULT_CRM_RULES.freezeDaysStandard;
   const freezeUnlimited = DEFAULT_CRM_RULES.freezeDaysUnlimited;
-  const shared = "Студія і онлайн, де напрям це дозволяє.";
 
   const singles = [
     picked.singleHour != null && {
       id: "single",
       title: "Практика 1 година",
       amount: picked.singleHour,
-      included: "Одне заняття в студії, 60 хвилин.",
+      included: "60 хвилин у студії.",
     },
     picked.contemporary != null && {
       id: "contemporary",
       title: "Сучасний танець",
       amount: picked.contemporary,
-      included: "Разове заняття 90 хвилин. В абонементі сучасний танець списує один візит.",
+      included: "90 хвилин. В абонементі списує один візит.",
     },
     picked.online != null && {
       id: "online",
       title: "Онлайн-практика",
       amount: picked.online,
-      included: "Одне онлайн-заняття, якщо напрям дозволяє онлайн.",
+      included: "Якщо напрям дозволяє онлайн.",
     },
   ].filter(Boolean);
 
@@ -63,15 +56,9 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
     { id: "unlimited", title: "Безліміт", visits: null, amount: picked.unlimited, freezeDays: freezeUnlimited },
   ].filter((row) => row.amount != null);
 
-  let previous = single ? { perPractice: single, visits: 1, amount: single } : null;
+  let previousPer = null;
   const packages = defs.map((row) => {
     const per = perPractice(row.amount, row.visits);
-    const savingVsPrevious =
-      previous && row.visits
-        ? previous.perPractice * row.visits - row.amount
-        : previous && !row.visits
-          ? null
-          : null;
     const item = {
       id: row.id,
       title: row.title,
@@ -79,13 +66,11 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
       visits: row.visits,
       perPractice: per,
       discountPct: discountPct(per, single),
-      savingVsPrevious: savingVsPrevious > 0 ? savingVsPrevious : null,
+      dropVsPreviousPct: dropVsPrevious(per, previousPer),
       bestValue: false,
-      included: row.visits
-        ? `${validity} днів від першого візиту. Заморозка один раз на ${row.freezeDays} днів. ${shared}`
-        : `${validity} днів від першого візиту. Без обмеження візитів. Заморозка один раз на ${row.freezeDays} днів. ${shared}`,
+      included: row.visits ? "" : `Скільки завгодно за ${validity} днів, заморозка ${row.freezeDays} днів.`,
     };
-    if (row.visits) previous = { perPractice: per, visits: row.visits, amount: row.amount };
+    if (per) previousPer = per;
     return item;
   });
 
@@ -96,8 +81,13 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
   return {
     singles,
     packages,
-    directionsNote: `${directionsLine(directions)} ${onlineLine(directions)}`,
-    contemporaryNote: "Сучасний танець разово має окрему ціну. В абонементі він списує один візит, як інші напрями.",
+    directions: (directions || []).map((row) => row.name).filter(Boolean),
+    terms: [
+      `${validity} днів від першого візиту`,
+      `Заморозка один раз: ${freeze} днів, безліміт ${freezeUnlimited}`,
+      "Студія і онлайн",
+    ],
+    contemporaryNote: "Сучасний танець разово має окрему ціну. В абонементі списує один візит.",
     note: "Оплата поки що в студії.",
     validityDays: validity,
   };

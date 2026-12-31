@@ -291,7 +291,7 @@ function renderTabs() {
   const show = Boolean(state.me?.registered) && state.screen !== "home" && state.screen !== "register";
   tabs.hidden = !show;
   app.classList.toggle("has-tabs", show);
-  if (show) app.style.setProperty("--tabs-pad", `${tabs.offsetHeight + 28}px`);
+  if (show) app.style.setProperty("--tabs-pad", `${tabs.offsetHeight + 36}px`);
   else app.style.removeProperty("--tabs-pad");
   for (const button of tabs.querySelectorAll("button")) {
     const on = button.dataset.screen === state.screen;
@@ -523,11 +523,13 @@ function renderPrices() {
   const catalog = state.prices || {};
   const singles = catalog.singles || [];
   const packages = catalog.packages || [];
+  const terms = catalog.terms || [];
+  const directions = catalog.directions || [];
   return `
     <section class="price-card">
       <p class="price-card__eyebrow">Вартість</p>
       <h2>Разові практики</h2>
-      <p class="meta">Оплата за одне заняття.</p>
+      <p class="price-card__lead">Оплата за одне заняття.</p>
       <ul class="price-tiers">
         ${singles
           .map(
@@ -544,30 +546,42 @@ function renderPrices() {
     </section>
     <section class="price-card">
       <h2>Абонементи</h2>
-      <p class="meta">На всі напрями, ${catalog.validityDays || 28} днів від першого візиту.</p>
-      <ul class="price-tiers">
+      <p class="price-card__lead">На всі напрями.</p>
+      <ul class="price-pack-list">
         ${packages
-          .map((row) => {
-            const per = row.perPractice != null ? `${formatUah(row.perPractice)} за практику` : "Без обмеження візитів";
-            const discount = row.discountPct != null ? `−${row.discountPct}% від разової` : "";
-            const saving = row.savingVsPrevious ? `Економія ${formatUah(row.savingVsPrevious)} проти попереднього пакета.` : "";
-            return `<li class="price-tier${row.bestValue ? " is-best" : ""}">
-              <div>
-                <p class="price-tier__label">${row.title}</p>
-                ${row.bestValue ? `<p class="price-badge">Найвигідніше</p>` : ""}
-                <p class="price-tier__meta">${per}${discount ? ` · ${discount}` : ""}</p>
-                ${saving ? `<p class="price-tier__save">${saving}</p>` : ""}
-                <p class="price-tier__included">${row.included}</p>
+          .map((row, index) => {
+            const drop =
+              index > 0 && row.dropVsPreviousPct
+                ? `<li class="price-drop">−${row.dropVsPreviousPct}% до попереднього</li>`
+                : "";
+            const per = row.perPractice != null ? `${formatUah(row.perPractice)} / практика` : "";
+            return `${drop}<li class="price-pack${row.bestValue ? " is-best" : ""}">
+              <div class="price-pack__top">
+                <p class="price-pack__title">${row.title}</p>
+                <strong>${formatUah(row.amount)}</strong>
               </div>
-              <strong>${formatUah(row.amount)}</strong>
+              <div class="price-pack__meta">
+                ${per ? `<span class="price-pack__per">${per}</span>` : ""}
+                ${row.discountPct != null ? `<span class="price-pill">−${row.discountPct}%</span>` : ""}
+                ${row.bestValue ? `<span class="price-pill price-pill--best">Найвигідніше</span>` : ""}
+              </div>
+              ${row.included ? `<p class="price-pack__note">${row.included}</p>` : ""}
             </li>`;
           })
           .join("")}
       </ul>
-      ${catalog.directionsNote ? `<p class="body">${catalog.directionsNote}</p>` : ""}
-      ${catalog.contemporaryNote ? `<p class="body">${catalog.contemporaryNote}</p>` : ""}
     </section>
-    <p class="meta">${catalog.note || "Оплата поки що в студії."}</p>`;
+    <section class="price-card price-card--terms">
+      <h2>Умови</h2>
+      <ul class="price-terms">${terms.map((line) => `<li>${line}</li>`).join("")}</ul>
+      ${catalog.contemporaryNote ? `<p class="price-card__lead">${catalog.contemporaryNote}</p>` : ""}
+      ${
+        directions.length
+          ? `<div class="price-chips">${directions.map((name) => `<span>${name}</span>`).join("")}</div>`
+          : ""
+      }
+      <p class="price-card__lead">${catalog.note || "Оплата поки що в студії."}</p>
+    </section>`;
 }
 
 function renderLegal(kind) {

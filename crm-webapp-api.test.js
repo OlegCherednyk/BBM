@@ -193,6 +193,9 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /data-icon="pass"/);
     assert.match(js, /data-icon="prices"/);
     assert.match(js, /Ціни/);
+    assert.match(js, /до попереднього/);
+    assert.match(js, /price-pill/);
+    assert.doesNotMatch(js, /Економія/);
     assert.doesNotMatch(js, /data-go="payment"/);
     assert.match(js, /Складність \$\{/);
     assert.match(js, /intensityDots/);
@@ -498,7 +501,9 @@ describe("CRM Mini App registration and student data", () => {
         const pay = await api(base, "/api/app/payment", { initData: initDataFor(olena) });
         assert.equal(pay.status, 200);
         assert.equal(pay.json.packages.find((row) => row.id === "abon4")?.perPractice, 500);
+        assert.equal(pay.json.packages.find((row) => row.id === "abon8")?.dropVsPreviousPct, 10);
         assert.equal(pay.json.packages.find((row) => row.id === "abon12")?.discountPct, 27);
+        assert.equal(pay.json.packages.find((row) => row.id === "abon12")?.dropVsPreviousPct, 11);
         assert.match(pay.json.note, /студії/);
 
         const home = await api(base, "/api/app/home", { initData: initDataFor(olena) });
