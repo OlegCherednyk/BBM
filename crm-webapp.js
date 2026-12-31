@@ -257,7 +257,6 @@ export function createCrmWebApp({
         ok: true,
         upcomingCount,
         privacyUrl: `${siteUrl}/privacy`,
-        rulesUrl: `${siteUrl}/`,
       });
     } catch (error) {
       res.status(500).json({ ok: false, reason: "server", error: error.message });
@@ -538,7 +537,7 @@ export function appShellHeaders() {
     "Content-Security-Policy": [
       "default-src 'self'",
       "script-src 'self' https://telegram.org",
-      "style-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
       "font-src 'self'",
       "img-src 'self' data:",
       "connect-src 'self'",

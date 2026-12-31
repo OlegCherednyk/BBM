@@ -153,6 +153,17 @@ describe("CRM Mini App static path", () => {
     assert.equal(isPublicStaticPath("/app/logo.png"), true);
     assert.equal(isPublicStaticPath("/.env"), false);
     assert.equal(isPublicStaticPath("/server.js"), false);
+    assert.equal(isPublicStaticPath("/privacy"), true);
+    assert.equal(isPublicStaticPath("/privacy.html"), true);
+  });
+
+  it("lets the Mini App load Telegram SDK styles without weakening the rest of the site", async () => {
+    const { appShellHeaders } = await import("./crm-webapp.js");
+    const csp = appShellHeaders()["Content-Security-Policy"];
+    assert.match(csp, /style-src 'self' 'unsafe-inline'/);
+    assert.match(csp, /script-src 'self' https:\/\/telegram.org/);
+    const site = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+    assert.doesNotMatch(site, /unsafe-inline/);
   });
 
   it("keeps the Mini App light-only, without a Settings screen, and with distinct pass/wallet icons", () => {
@@ -175,6 +186,15 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /intensityDots/);
     assert.match(js, /intensity--\$\{/);
     assert.doesNotMatch(js, /DIRECTION_COLORS/);
+    assert.match(js, /isVersionAtLeast/);
+    assert.match(js, /data-go="rules"/);
+    assert.match(js, /data-go="privacy"/);
+    assert.doesNotMatch(js, /href="\$\{rules\}"/);
+    assert.doesNotMatch(js, /href="\$\{privacy\}"/);
+    assert.match(js, /async function go\(screen\) \{[\s\S]*render\(\);[\s\S]*await loadWeek/);
+    assert.match(js, /На цей день практик немає/);
+    assert.match(js, /Поки тихо/);
+    assert.match(css, /--tabs-pad/);
     assert.match(html, /data-icon="pass"/);
     assert.match(html, /data-icon="wallet"/);
     assert.doesNotMatch(css, /data-theme="dark"|prefers-color-scheme/);
@@ -467,7 +487,7 @@ describe("CRM Mini App registration and student data", () => {
         assert.equal(home.status, 200);
         assert.equal(typeof home.json.upcomingCount, "number");
         assert.match(home.json.privacyUrl, /\/privacy$/);
-        assert.match(home.json.rulesUrl, /^https:\/\/mozok-tilo-ruh\.kyiv\.ua\/?$/);
+        assert.equal(home.json.rulesUrl, undefined);
         assert.equal(home.json.banner, undefined);
 
         const saved = await api(base, "/api/app/settings", {
@@ -480,6 +500,32 @@ describe("CRM Mini App registration and student data", () => {
         assert.equal(saved.json.settings.quietMode, true);
       },
     );
+  });
+});
+
+describe("public privacy page", () => {
+  it("serves the studio privacy policy at /privacy", async () => {
+    const app = express();
+    const { mountStudioLegalPages } = await import("./studio-legal.js");
+    mountStudioLegalPages(app);
+    const { mountPublicStatic } = await import("./public-static.js");
+    const { fileURLToPath } = await import("node:url");
+    const path = await import("node:path");
+    mountPublicStatic(app, path.dirname(fileURLToPath(import.meta.url)));
+    const server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address();
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/privacy`);
+      assert.equal(res.status, 200);
+      const html = await res.text();
+      assert.match(html, /Політика конфіденційності/);
+      assert.match(html, /Telegram/);
+      assert.match(html, /Supabase/);
+      assert.match(html, /телефон/);
+    } finally {
+      await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    }
   });
 });
 
