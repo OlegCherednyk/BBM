@@ -2,7 +2,7 @@ const tg = window.Telegram?.WebApp;
 const params = new URLSearchParams(location.search);
 const demo = params.get("demo") === "1";
 const requestedScreen = params.get("screen") || "home";
-const startScreen = ["home", "week", "schedule", "subscription", "payment"].includes(requestedScreen)
+const startScreen = ["home", "week", "schedule", "subscription", "payment", "rules", "privacy"].includes(requestedScreen)
   ? requestedScreen
   : "home";
 const demoRegistered = params.get("registered") !== "0";
@@ -32,9 +32,43 @@ const titles = {
   subscription: "абонемент",
   payment: "оплата",
   register: "реєстрація",
+  rules: "правила",
+  privacy: "приватність",
 };
 
+const LEGAL = {
+  rules: {
+    title: "Правила студії",
+    sections: [
+      ["Запис", "Записатися можна на практику в студії, разово або онлайн, якщо напрям це дозволяє. Місце тримається після підтвердження запису. Якщо вільних місць немає, запис не створюється."],
+      ["Скасування", "Скасувати запис можна в кабінеті. Якщо до початку практики більше 24 годин, місце звільняється і візит з абонемента не списується. Якщо до початку менше доби, скасування потребує підтвердження, і практика списується. Якщо заняття скасовує студія або не набирається мінімум учасників, візит не списується."],
+      ["Абонемент", "Абонемент нового формату починає діяти з першого відвідування і триває 28 днів. Візит списується після відвідування або пізнього скасування. Безлімітний абонемент не зменшує залишок візитів. Заморозку можна використати один раз: до 7 днів для звичайного абонемента і до 12 днів для безліміту."],
+      ["Оплата", "Онлайн-оплата в кабінеті ще готується. Поки що можна оплатити в студії. Актуальні суми видно на екрані оплати."],
+    ],
+  },
+  privacy: {
+    title: "Політика конфіденційності",
+    sections: [
+      ["Які дані збираємо", "Для кабінету учениці студія зберігає Telegram id, ім’я, номер телефону і записи на практики. Якщо ти користуєшся ботом, ці ж дані потрібні, щоб показати розклад і твої записи."],
+      ["Навіщо", "Дані потрібні, щоб зареєструвати тебе в студії, записати на практику, показати абонемент і надіслати службові повідомлення бота. Ми не продаємо ці дані і не використовуємо їх для сторонньої реклами."],
+      ["Де зберігаємо", "Дані зберігаються в Supabase, у базі студії. Доступ мають лише сервер студії та адміністратори."],
+      ["Контакт", "Питання щодо даних можна написати студії мозок.тіло.рух через сайт https://mozok-tilo-ruh.kyiv.ua/ або Telegram-бот @MozokTiloRuh_bot."],
+    ],
+  },
+};
+
+let navSeq = 0;
+
+function tgAtLeast(version) {
+  try {
+    return Boolean(tg?.isVersionAtLeast?.(version));
+  } catch {
+    return false;
+  }
+}
+
 function haptic(kind = "light") {
+  if (!tgAtLeast("6.1")) return;
   try {
     if (kind === "success") tg?.HapticFeedback?.notificationOccurred("success");
     else if (kind === "warning") tg?.HapticFeedback?.notificationOccurred("warning");
@@ -48,10 +82,11 @@ function applyTheme() {
   const bg = "#FFF1EA";
   document.documentElement.style.setProperty("color-scheme", "light");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+  if (!tgAtLeast("6.1")) return;
   try {
     tg?.setHeaderColor?.(bg);
     tg?.setBackgroundColor?.(bg);
-    tg?.setBottomBarColor?.(bg);
+    if (tgAtLeast("7.10")) tg?.setBottomBarColor?.(bg);
   } catch {
     /* older clients */
   }
@@ -122,9 +157,10 @@ function mondayOf(isoDay) {
 }
 
 function monthLabel(isoDay) {
-  return new Intl.DateTimeFormat("uk-UA", { month: "long", year: "numeric", timeZone: "Europe/Kyiv" }).format(
-    new Date(`${isoDay}T12:00:00+02:00`),
-  );
+  const date = new Date(`${isoDay}T12:00:00+02:00`);
+  const month = new Intl.DateTimeFormat("uk-UA", { month: "long", timeZone: "Europe/Kyiv" }).format(date);
+  const year = new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: "Europe/Kyiv" }).format(date);
+  return `${month} ${year}`;
 }
 
 function endTime(startsAt, minutes) {
@@ -185,7 +221,7 @@ function setMainButton(text, onClick) {
 }
 
 function setBack(visible, onClick) {
-  if (!tg?.BackButton) return;
+  if (!tgAtLeast("6.1") || !tg?.BackButton) return;
   tg.BackButton.offClick();
   if (!visible) {
     tg.BackButton.hide();
@@ -241,9 +277,12 @@ function renderHeader() {
 
 function renderTabs() {
   const tabs = document.getElementById("tabs");
+  const app = document.getElementById("app");
   const show = Boolean(state.me?.registered) && state.screen !== "home" && state.screen !== "register";
   tabs.hidden = !show;
-  document.getElementById("app").classList.toggle("has-tabs", show);
+  app.classList.toggle("has-tabs", show);
+  if (show) app.style.setProperty("--tabs-pad", `${tabs.offsetHeight + 28}px`);
+  else app.style.removeProperty("--tabs-pad");
   for (const button of tabs.querySelectorAll("button")) {
     const on = button.dataset.screen === state.screen;
     button.classList.toggle("is-on", on);
@@ -257,12 +296,12 @@ function render() {
   const root = document.getElementById("screen");
   if (state.error) {
     renderTabs();
-    root.innerHTML = `<section class="quote"><h2>не вийшло</h2><p class="body">${state.error}</p></section>`;
+    root.innerHTML = `<section class="quote"><h2>Не вийшло</h2><p class="body">${state.error}</p></section>`;
     return;
   }
   if (!state.me) {
     renderTabs();
-    root.innerHTML = `<p class="meta">завантажуємо студію…</p>`;
+    root.innerHTML = `<p class="meta">Завантажуємо студію…</p>`;
     return;
   }
   if (!state.me.registered) {
@@ -279,14 +318,14 @@ function render() {
   if (state.screen === "schedule") root.innerHTML = renderSchedule();
   if (state.screen === "subscription") root.innerHTML = renderSubscription();
   if (state.screen === "payment") root.innerHTML = renderPayment();
+  if (state.screen === "rules") root.innerHTML = renderLegal("rules");
+  if (state.screen === "privacy") root.innerHTML = renderLegal("privacy");
   bindScreen();
 }
 
 function renderHome() {
   const count = Number(state.home?.upcomingCount || state.week?.bookings?.length || 0);
   const name = firstName();
-  const rules = state.home?.rulesUrl || "https://mozok-tilo-ruh.kyiv.ua/";
-  const privacy = state.home?.privacyUrl || "https://mozok-tilo-ruh.kyiv.ua/privacy";
   return `
     <section class="home">
       <div class="home__body">
@@ -313,8 +352,8 @@ function renderHome() {
         <button class="book-pill" data-go="schedule" type="button">Записатися на практику</button>
       </div>
       <footer class="home-foot">
-        <a href="${rules}">Правила</a>
-        <a href="${privacy}">Приватність</a>
+        <button class="home-foot__link" data-go="rules" type="button">Правила</button>
+        <button class="home-foot__link" data-go="privacy" type="button">Приватність</button>
       </footer>
     </section>`;
 }
@@ -324,8 +363,8 @@ function renderRegister() {
   return `
     <section class="stack">
       <div class="quote">
-        <h2>спочатку познайомимось</h2>
-        <p class="body">щоб бачити розклад і записи, залиш ім’я та телефон.</p>
+        <h2>Спочатку познайомимось</h2>
+        <p class="body">Щоб бачити розклад і записи, залиш ім’я та телефон.</p>
       </div>
       <label class="field">ім’я
         <input id="reg-name" name="name" type="text" maxlength="80" autocomplete="name" value="${state.me?.telegram?.firstName || ""}" />
@@ -334,9 +373,9 @@ function renderRegister() {
         <input id="reg-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" />
       </label>
       ${state.registerError ? `<p class="form-error" id="reg-error" role="alert" tabindex="-1">${state.registerError}</p>` : ""}
-      <button class="btn" id="reg-save" type="button">зберегти</button>
-      <button class="btn btn--ghost" id="reg-contact" type="button">поділитися контактом</button>
-      <a class="btn btn--ghost" href="${botUrl}">повернутися в бот</a>
+      <button class="btn" id="reg-save" type="button">Зберегти</button>
+      <button class="btn btn--ghost" id="reg-contact" type="button">Поділитися контактом</button>
+      <a class="btn btn--ghost" href="${botUrl}">Повернутися в бот</a>
     </section>`;
 }
 
@@ -422,7 +461,7 @@ function renderSchedule() {
                       <p class="practice__time">${start} – ${end} ${intensityDots(row.intensity)} <span class="practice__place">${row.placeName || ""}</span></p>
                       <p class="practice__name">${row.directionName}</p>
                       <p class="practice__teacher">${row.teacherName || "педагогиня студії"}</p>
-                      <p class="practice__meta">${spotsLabel(row.free)}${row.onlineAllowed ? " · онлайн" : ""}${row.alreadyBooked ? " · ти вже в списку" : ""}</p>
+                      <p class="practice__meta">${spotsLabel(row.free)}${row.onlineAllowed ? " · онлайн" : ""}${row.alreadyBooked ? " · Ти вже в списку" : ""}</p>
                     </span>
                     <span class="practice__side">
                       <span class="price">₴${row.priceUah || 550}</span>
@@ -431,7 +470,7 @@ function renderSchedule() {
                   </button>`;
               })
               .join("")
-          : `<section class="quote"><p class="body">на цей день практик немає. обери іншу дату або берег.</p></section>`
+          : `<section class="quote"><p class="body">На цей день практик немає. Обери іншу дату або берег.</p></section>`
       }
     </div>`;
 }
@@ -439,8 +478,8 @@ function renderSchedule() {
 function renderWeek() {
   const bookings = [...(state.week?.bookings || [])].sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
   if (!bookings.length) {
-    return `<section class="quote"><h2>поки тихо</h2><p class="body">на найближчі практики ти ще не записана.</p></section>
-      <button class="btn" data-go="schedule" type="button">дивитися розклад</button>`;
+    return `<section class="quote"><h2>Поки тихо</h2><p class="body">На найближчі практики ти ще не записана.</p></section>
+      <button class="btn" data-go="schedule" type="button">Дивитися розклад</button>`;
   }
   return bookings
     .map((row) => {
@@ -449,7 +488,7 @@ function renderWeek() {
         <p class="when">${when.weekday} ${when.day} · ${when.time} ${intensityDots(row.intensity)}</p>
         <h2>${row.title}</h2>
         <p class="meta">${formatLabel(row.format)}</p>
-        <button class="btn btn--ghost" data-cancel="${row.sessionId}" data-late="${row.lateCancel ? "1" : "0"}" type="button">скасувати</button>
+        <button class="btn btn--ghost" data-cancel="${row.sessionId}" data-late="${row.lateCancel ? "1" : "0"}" type="button">Скасувати</button>
       </article>`;
     })
     .join("");
@@ -457,19 +496,28 @@ function renderWeek() {
 
 function renderSubscription() {
   const sub = state.subscription?.subscription;
-  if (!sub) return `<section class="quote"><h2>абонемента немає</h2><p class="body">можна записатися разово або онлайн.</p></section>`;
+  if (!sub) return `<section class="quote"><h2>Абонемента немає</h2><p class="body">Можна записатися разово або онлайн.</p></section>`;
   return `<section class="card">
     <p class="meta">${sub.title}</p>
     <div class="big-number">${sub.unlimited ? "∞" : String(sub.remaining ?? "—")}</div>
-    <p class="body">${sub.unlimited ? "безліміт відвідувань" : `залишилось із ${sub.total ?? "—"}`}</p>
-    <p class="meta">діє до ${sub.validUntil || "після першої практики"}</p>
+    <p class="body">${sub.unlimited ? "Безліміт відвідувань." : `Залишилось із ${sub.total ?? "—"}.`}</p>
+    <p class="meta">Діє до ${sub.validUntil || "після першої практики"}.</p>
   </section>`;
 }
 
 function renderPayment() {
   const prices = state.payment?.prices || [];
-  return `<section class="quote"><h2>оплата скоро</h2><p class="body">${state.payment?.message || "оплата скоро. поки що можна оплатити в студії."}</p></section>
+  return `<section class="quote"><h2>Оплата</h2><p class="body">Онлайн-оплата ще готується. Поки що можна оплатити в студії.</p></section>
     <section>${prices.map((row) => `<div class="price-row"><span>${row.label}</span><strong>${row.amount}</strong></div>`).join("")}</section>`;
+}
+
+function renderLegal(kind) {
+  const doc = LEGAL[kind];
+  if (!doc) return "";
+  return `<article class="legal">
+    <h2>${doc.title}</h2>
+    ${doc.sections.map(([heading, body]) => `<section class="legal-block"><h3>${heading}</h3><p class="body">${body}</p></section>`).join("")}
+  </article>`;
 }
 
 function bindRegister() {
@@ -482,7 +530,7 @@ async function submitRegister() {
   const phone = document.getElementById("reg-phone")?.value || "";
   const res = await api("/api/app/register", { method: "POST", body: JSON.stringify({ displayName, phone }) });
   if (res.status !== 200) {
-    state.registerError = "перевір ім’я і телефон.";
+    state.registerError = "Перевір ім’я і телефон.";
     render();
     return;
   }
@@ -492,7 +540,7 @@ async function submitRegister() {
 
 function requestContact() {
   if (!tg?.requestContact) {
-    state.error = "надішли телефон у формі або заверши реєстрацію в боті.";
+    state.error = "Надішли телефон у формі або заверши реєстрацію в боті.";
     render();
     return;
   }
@@ -506,7 +554,7 @@ function requestContact() {
         return;
       }
     }
-    state.error = "контакт пішов у бот. якщо профіль ще не з’явився, заповни форму.";
+    state.error = "Контакт пішов у бот. Якщо профіль ще не з’явився, заповни форму.";
     render();
   });
 }
@@ -514,7 +562,7 @@ function requestContact() {
 function openFilterSheet() {
   const directions = state.schedule?.directions || [];
   openSheet(`
-    <h2 id="sheet-title">напрям</h2>
+    <h2 id="sheet-title">Напрям</h2>
     <div class="stack">
       <button class="chip ${state.direction === "all" ? "is-on" : ""}" data-direction="all" type="button">усі напрями</button>
       ${directions
@@ -523,7 +571,7 @@ function openFilterSheet() {
             `<button class="chip ${state.direction === row.slug ? "is-on" : ""}" data-direction="${row.slug}" type="button">${row.name}</button>`,
         )
         .join("")}
-      <button class="btn" id="sheet-close" type="button">готово</button>
+      <button class="btn" id="sheet-close" type="button">Готово</button>
     </div>`);
   document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
   document.querySelectorAll("#sheet-card [data-direction]").forEach((button) => {
@@ -582,7 +630,7 @@ function openFormatSheet(sessionId) {
     <p class="when">${when.weekday} ${when.day} · ${when.time} ${intensityDots(session.intensity)}</p>
     <div class="stack">
       ${(session.formats || []).map((format) => `<button class="btn" data-format="${format}" type="button">${labels[format] || format}</button>`).join("")}
-      <button class="btn btn--ghost" id="sheet-close" type="button">закрити</button>
+      <button class="btn btn--ghost" id="sheet-close" type="button">Закрити</button>
     </div>`);
   document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
   document.querySelectorAll("[data-format]").forEach((button) => {
@@ -596,12 +644,12 @@ function openConfirmSheet(sessionId, format) {
   const when = kyivParts(session.startsAt);
   state.sheet = { step: "confirm", sessionId, format };
   openSheet(`
-    <h2 id="sheet-title">підтвердити запис</h2>
+    <h2 id="sheet-title">Підтвердити запис</h2>
     <p class="body">${session.directionName}</p>
     <p class="when">${when.weekday} ${when.day} · ${when.time} ${intensityDots(session.intensity)}</p>
     <p class="meta">${formatLabel(format)} · ${spotsLabel(session.free)}</p>
-    <button class="btn" id="confirm-book" type="button">так, записатися</button>
-    <button class="btn btn--ghost" id="sheet-close" type="button">назад до формату</button>`);
+    <button class="btn" id="confirm-book" type="button">Так, записатися</button>
+    <button class="btn btn--ghost" id="sheet-close" type="button">Назад до формату</button>`);
   document.getElementById("confirm-book")?.addEventListener("click", () => bookSession(sessionId, format));
   document.getElementById("sheet-close")?.addEventListener("click", () => openFormatSheet(sessionId));
 }
@@ -612,22 +660,22 @@ async function bookSession(sessionId, format) {
   const res = await api("/api/app/book", { method: "POST", body: JSON.stringify({ sessionId, format }) });
   closeSheet();
   if (res.status !== 200) {
-    state.error = res.json?.reason === "capacity" ? "вільних місць уже немає." : "не вдалося записатися.";
+    state.error = res.json?.reason === "capacity" ? "Вільних місць уже немає." : "Не вдалося записатися.";
     render();
     return;
   }
   const status = document.getElementById("status");
-  if (status) status.textContent = "запис підтверджено";
+  if (status) status.textContent = "Запис підтверджено.";
   await go("week");
 }
 
 async function cancelBooking(sessionId, late) {
   if (late) {
     openSheet(`
-      <h2 id="sheet-title">скасувати пізно?</h2>
-      <p class="body">до практики менше доби, вона спишеться. підтвердити скасування?</p>
-      <button class="btn" id="confirm-late" type="button">так, скасувати</button>
-      <button class="btn btn--ghost" id="sheet-close" type="button">залишити запис</button>`);
+      <h2 id="sheet-title">Скасувати пізно?</h2>
+      <p class="body">До практики менше доби, вона спишеться. Підтвердити скасування?</p>
+      <button class="btn" id="confirm-late" type="button">Так, скасувати</button>
+      <button class="btn btn--ghost" id="sheet-close" type="button">Залишити запис</button>`);
     document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
     document.getElementById("confirm-late")?.addEventListener("click", () => sendCancel(sessionId, true));
     return;
@@ -644,7 +692,7 @@ async function sendCancel(sessionId, confirmLate) {
   }
   closeSheet();
   if (res.status !== 200) {
-    state.error = "не вдалося скасувати.";
+    state.error = "Не вдалося скасувати.";
     render();
     return;
   }
@@ -670,24 +718,32 @@ async function loadSchedule() {
 }
 
 async function go(screen) {
+  const seq = ++navSeq;
+  if (state.sheet) closeSheet();
   state.screen = screen;
   state.error = "";
   haptic("light");
-  if (screen === "home") {
-    await loadHome();
-    await loadWeek();
-  }
-  if (screen === "week") await loadWeek();
-  if (screen === "schedule") await loadSchedule();
-  if (screen === "subscription") {
-    const res = await api("/api/app/subscription");
-    if (res.status === 200) state.subscription = res.json;
-  }
-  if (screen === "payment") {
-    const res = await api("/api/app/payment");
-    if (res.status === 200) state.payment = res.json;
-  }
   setBack(screen !== "home", () => go("home"));
+  render();
+  try {
+    if (screen === "home") {
+      await loadHome();
+      await loadWeek();
+    }
+    if (screen === "week") await loadWeek();
+    if (screen === "schedule") await loadSchedule();
+    if (screen === "subscription") {
+      const res = await api("/api/app/subscription");
+      if (res.status === 200) state.subscription = res.json;
+    }
+    if (screen === "payment") {
+      const res = await api("/api/app/payment");
+      if (res.status === 200) state.payment = res.json;
+    }
+  } catch {
+    if (seq === navSeq) state.error = "Не вдалося завантажити. Спробуй ще раз.";
+  }
+  if (seq !== navSeq) return;
   render();
 }
 
@@ -701,17 +757,17 @@ async function boot() {
   }
   const me = await api("/api/app/me");
   if (me.status === 401) {
-    state.error = "відкрий застосунок із telegram-бота студії.";
+    state.error = "Відкрий застосунок із Telegram-бота студії.";
     render();
     return;
   }
   if (me.status === 403) {
-    state.error = "застосунок поки доступний тестувальницям студії.";
+    state.error = "Застосунок поки доступний тестувальницям студії.";
     render();
     return;
   }
   if (me.status !== 200) {
-    state.error = "не вдалося відкрити кабінет.";
+    state.error = "Не вдалося відкрити кабінет.";
     render();
     return;
   }

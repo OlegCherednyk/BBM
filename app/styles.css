@@ -61,7 +61,7 @@ a { color: inherit; }
   flex-direction: column;
   padding: calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
 }
-.app.has-tabs { padding-bottom: calc(104px + var(--safe-bottom)); }
+.app.has-tabs { padding-bottom: calc(var(--tabs-pad, 88px) + var(--safe-bottom)); }
 
 .top {
   display: flex;
@@ -119,12 +119,15 @@ a { color: inherit; }
   justify-content: center;
   gap: 20px;
 }
-.home-foot a {
+.home-foot a,
+.home-foot__link {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: 0;
+  background: transparent;
   color: var(--muted);
   font-size: 13px;
   text-decoration: none;
@@ -337,7 +340,10 @@ a { color: inherit; }
   display: grid;
   gap: 8px;
 }
-h2, h3 { margin: 0; font-weight: 650; text-transform: lowercase; }
+h2, h3 { margin: 0; font-weight: 650; }
+.legal { display: grid; gap: 16px; }
+.legal-block { display: grid; gap: 6px; }
+.legal-block h3 { font-size: 16px; }
 .meta, .body { margin: 0; }
 .when, .spots, .price-row strong {
   font-family: "Martian Mono", monospace;

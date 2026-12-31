@@ -21,6 +21,7 @@ import { mountPublicStatic } from "./public-static.js";
 import { registerCrmStudentBot } from "./crm-student-bot.js";
 import { startCrmStudentCron } from "./crm-weekly-prompt.js";
 import { registerCrmWebApp } from "./crm-webapp.js";
+import { mountStudioLegalPages } from "./studio-legal.js";
 import { registerAdminLessonTypeRoutes } from "./admin-lesson-types.js";
 import { registerCrmWebAppBot } from "./crm-webapp-bot.js";
 import { applyVisitDiscount, discountForStudent, normalizeDiscount } from "./lesson-discount.js";
@@ -236,6 +237,7 @@ registerCrmWebApp(app, {
   env: process.env,
   siteUrl: wayforpaySiteUrl(),
 });
+mountStudioLegalPages(app);
 mountPublicStatic(app, __dirname);
 app.use("/api/admin", createRequireAdmin(supabaseAdmin));
 app.use("/api/telegram", createRequireAdmin(supabaseAdmin));

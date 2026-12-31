@@ -30,6 +30,7 @@ export function isPublicStaticPath(urlPath) {
   const normalized = normalizeUrlPath(urlPath);
   if (!normalized) return false;
   if (normalized === "/" || normalized === "/index.html") return true;
+  if (normalized === "/privacy" || normalized === "/privacy.html") return true;
 
   const parts = normalized.split("/").filter(Boolean);
   /** ponytail: any dot segment stays private, including /.cursor skills and git metadata. */

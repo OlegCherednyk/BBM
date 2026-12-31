@@ -296,7 +296,6 @@ export function handleDemoApi(req, now = new Date()) {
       demo: true,
       upcomingCount: week.bookings.length,
       privacyUrl: "https://mozok-tilo-ruh.kyiv.ua/privacy",
-      rulesUrl: "https://mozok-tilo-ruh.kyiv.ua/",
     };
   }
   if (path === "/api/app/week") return demoWeek(now);
