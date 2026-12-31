@@ -60,10 +60,6 @@ export function isMenuLabel(text) {
   return Boolean(resolveMenuAction(text));
 }
 
-export function removeKeyboard() {
-  return { remove_keyboard: true };
-}
-
 export function contactKeyboard() {
   return {
     keyboard: [[{ text: "📱 Поділитися контактом", request_contact: true }]],
@@ -277,14 +273,16 @@ export function formatWeeklyPromptHtml(sessions, { kind = "weekly_request", page
 export function weeklyPromptKeyboard(siteUrl) {
   const origin = String(siteUrl || "https://mozok-tilo-ruh.kyiv.ua").replace(/\/$/, "");
   return {
-    inline_keyboard: [
+    keyboard: [
       [
         {
-          text: "Відкрити застосунок",
-          web_app: { url: `${origin}/app?screen=schedule` },
+          text: "📱 Відкрити застосунок",
+          web_app: { url: `${origin}/app` },
         },
       ],
     ],
+    is_persistent: true,
+    resize_keyboard: true,
   };
 }
 
@@ -373,10 +371,6 @@ export function welcomeBackHtml(name) {
 
 export function thanksNameHtml(name) {
   return `✅ <b>Дякую, ${escapeHtml(name)}</b>\n\nДалі все в застосунку студії.`;
-}
-
-export function openAppHintHtml() {
-  return "Відкрий застосунок кнопкою нижче.";
 }
 
 export function askPhoneHtml() {

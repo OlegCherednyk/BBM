@@ -1,4 +1,7 @@
 const tg = window.Telegram?.WebApp;
+function inTelegram() {
+  return Boolean(window.Telegram?.WebApp?.initData);
+}
 const params = new URLSearchParams(location.search);
 const demo = params.get("demo") === "1";
 const requestedScreen = params.get("screen") || "home";
@@ -262,17 +265,22 @@ function renderHeader() {
   if (home) {
     top.innerHTML = `
       <div class="top__left"><img class="logo" src="/app/logo.png" width="36" height="36" alt="mozok.tilo.ruh" /></div>`;
+    setBack(false);
     return;
   }
+  const fallbackBack = inTelegram()
+    ? ""
+    : `<button class="icon-btn" id="go-back" type="button" aria-label="Назад">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
+      </button>`;
   top.innerHTML = `
     <div class="top__left">
-      <button class="icon-btn" id="go-back" type="button" aria-label="Назад">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>
-      </button>
+      ${fallbackBack}
       <p class="screen-title">${titles[state.screen] || "студія"}</p>
     </div>
     <div class="top__right"><img class="logo" src="/app/logo.png" width="32" height="32" alt="" /></div>`;
   document.getElementById("go-back")?.addEventListener("click", () => go("home"));
+  setBack(true, () => go("home"));
 }
 
 function renderTabs() {

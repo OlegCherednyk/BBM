@@ -26,7 +26,7 @@ import {
   registerOrLinkStudent,
   savePreferences,
 } from "./crm-student-store.js";
-import { openAppInlineKeyboard } from "./crm-webapp-bot.js";
+import { ensureStudentChatUi, studentAppReplyKeyboard } from "./crm-webapp-bot.js";
 import {
   askPhoneHtml,
   banksLabelFromPrefs,
@@ -45,8 +45,6 @@ import {
   htmlOptions,
   isMenuLabel,
   myWeekKeyboard,
-  openAppHintHtml,
-  removeKeyboard,
   scheduleKeyboard,
   sessionBankKey,
   settingsHtml,
@@ -132,21 +130,28 @@ export function createStudentBotHandlers({
     return findStudentByTelegram(supabase, ctx.from.id);
   }
 
+  function withStudentKeyboard(extra = {}) {
+    const markup = extra.reply_markup;
+    if (markup?.inline_keyboard) return extra;
+    if (markup?.keyboard?.flat().some((btn) => btn.request_contact)) return extra;
+    return { ...extra, reply_markup: studentAppReplyKeyboard(siteUrl) };
+  }
+
   async function replyHtml(ctx, text, extra = {}) {
-    await ctx.reply(text, htmlOptions(extra));
+    await ctx.reply(text, htmlOptions(withStudentKeyboard(extra)));
   }
 
   async function editOrReply(ctx, text, extra = {}) {
-    const payload = htmlOptions(extra);
+    const editPayload = htmlOptions(extra);
     if (ctx.callbackQuery?.message && typeof ctx.editMessageText === "function") {
       try {
-        await ctx.editMessageText(text, payload);
+        await ctx.editMessageText(text, editPayload);
         return;
       } catch {
         // Telegram rejects identical edits; fall through to a new message.
       }
     }
-    await ctx.reply(text, payload);
+    await ctx.reply(text, htmlOptions(withStudentKeyboard(extra)));
   }
 
   async function toast(ctx, text) {
@@ -155,11 +160,8 @@ export function createStudentBotHandlers({
     }
   }
 
-  async function showAppHome(ctx, text, { screen } = {}) {
-    await replyHtml(ctx, text, { reply_markup: removeKeyboard() });
-    await replyHtml(ctx, openAppHintHtml(), {
-      reply_markup: openAppInlineKeyboard(siteUrl, { screen }),
-    });
+  async function showAppHome(ctx, text) {
+    await replyHtml(ctx, text, { reply_markup: studentAppReplyKeyboard(siteUrl) });
   }
 
   async function upcoming(settings) {
@@ -188,6 +190,11 @@ export function createStudentBotHandlers({
   async function handleStart(ctx) {
     const flag = await requireEnabled(ctx);
     if (!flag.enabled) return { handled: false };
+    await ensureStudentChatUi(ctx.telegram, {
+      chatId: ctx.chat.id,
+      enabled: true,
+      siteUrl,
+    });
     const payload = parseStartParam(ctx.startPayload || String(ctx.message?.text || "").replace(/^\/start\s*/, ""));
     const st = userState(ctx.from.id);
     st.source = payload.source;
@@ -195,9 +202,7 @@ export function createStudentBotHandlers({
     const student = await currentStudent(ctx);
     if (isRegisteredStudent(student)) {
       await markBotStarted(supabase, student, payload.source);
-      await showAppHome(ctx, welcomeBackHtml(student.display_name), {
-        screen: payload.sessionId ? "schedule" : undefined,
-      });
+      await showAppHome(ctx, welcomeBackHtml(student.display_name));
       return { handled: true };
     }
     st.step = "name";
@@ -229,9 +234,7 @@ export function createStudentBotHandlers({
     });
     st.step = null;
     st.studentId = student.id;
-    await showAppHome(ctx, thanksNameHtml(student.display_name), {
-      screen: st.sessionId ? "schedule" : undefined,
-    });
+    await showAppHome(ctx, thanksNameHtml(student.display_name));
     return { handled: true };
   }
 
@@ -300,7 +303,7 @@ export function createStudentBotHandlers({
   async function showWeeklyList(ctx, student, settings, { page = 0, kind = "weekly_request" } = {}) {
     const mine = await filteredWeeklySessions(student, settings);
     await editOrReply(ctx, formatWeeklyPromptHtml(mine, { kind, page }), {
-      reply_markup: openAppInlineKeyboard(siteUrl, { screen: "schedule" }),
+      reply_markup: studentAppReplyKeyboard(siteUrl),
     });
   }
 

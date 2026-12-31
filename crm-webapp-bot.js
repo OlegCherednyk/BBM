@@ -6,7 +6,7 @@ import {
   isTeacherTelegramUser,
 } from "./crm-testers.js";
 
-export const APP_MENU_BUTTON_TEXT = "Відкрити застосунок";
+export const APP_MENU_BUTTON_TEXT = "📱 Відкрити застосунок";
 export const STUDENT_BOT_COMMANDS = [
   { command: "start", description: "Почати" },
   { command: "app", description: "Застосунок" },
@@ -35,12 +35,34 @@ export function openAppInlineKeyboard(siteUrl, { screen } = {}) {
   };
 }
 
+export function studentAppReplyKeyboard(siteUrl) {
+  return {
+    keyboard: [
+      [
+        {
+          text: APP_MENU_BUTTON_TEXT,
+          web_app: { url: studentAppUrl(siteUrl) },
+        },
+      ],
+    ],
+    is_persistent: true,
+    resize_keyboard: true,
+  };
+}
+
+function logTelegramError(method, chatId, error) {
+  console.error(
+    `[crm-app] ${method} failed for chat ${chatId}:`,
+    error?.description || error?.message || error,
+  );
+}
+
 export async function applyStudentMenuButton(telegram, { chatId, enabled, siteUrl }) {
   if (!telegram?.setChatMenuButton || chatId == null) return;
   const key = String(chatId);
   const next = enabled ? "web_app" : "default";
   if (appliedMenu.get(key) === next) return;
-  const menu_button = enabled
+  const menuButton = enabled
     ? {
         type: "web_app",
         text: "Застосунок",
@@ -48,10 +70,10 @@ export async function applyStudentMenuButton(telegram, { chatId, enabled, siteUr
       }
     : { type: "default" };
   try {
-    await telegram.setChatMenuButton({ chat_id: chatId, menu_button });
+    await telegram.setChatMenuButton({ chatId, menuButton });
     appliedMenu.set(key, next);
   } catch (error) {
-    console.warn("[crm-app] setChatMenuButton failed:", error?.description || error?.message || error);
+    logTelegramError("setChatMenuButton", chatId, error);
   }
 }
 
@@ -71,8 +93,13 @@ export async function applyStudentBotCommands(telegram, { chatId, enabled }) {
     }
     appliedCommands.set(key, next);
   } catch (error) {
-    console.warn("[crm-app] student commands failed:", error?.description || error?.message || error);
+    logTelegramError(enabled ? "setMyCommands" : "deleteMyCommands", chatId, error);
   }
+}
+
+export async function ensureStudentChatUi(telegram, { chatId, enabled, siteUrl }) {
+  await applyStudentMenuButton(telegram, { chatId, enabled, siteUrl });
+  await applyStudentBotCommands(telegram, { chatId, enabled });
 }
 
 export async function isStudentAppEnabled({ supabase, env = process.env, user } = {}) {
@@ -90,14 +117,10 @@ export function registerCrmWebAppBot(bot, { supabase, env = process.env, siteUrl
   bot.use(async (ctx, next) => {
     if (ctx.chat?.type === "private" && ctx.from?.id && ctx.telegram) {
       const enabled = await isStudentAppEnabled({ supabase, env, user: ctx.from });
-      await applyStudentMenuButton(ctx.telegram, {
+      await ensureStudentChatUi(ctx.telegram, {
         chatId: ctx.chat.id,
         enabled,
         siteUrl,
-      });
-      await applyStudentBotCommands(ctx.telegram, {
-        chatId: ctx.chat.id,
-        enabled,
       });
     }
     return next();
@@ -107,8 +130,13 @@ export function registerCrmWebAppBot(bot, { supabase, env = process.env, siteUrl
     if (ctx.chat?.type !== "private") return next();
     const enabled = await isStudentAppEnabled({ supabase, env, user: ctx.from });
     if (!enabled) return next();
+    await ensureStudentChatUi(ctx.telegram, {
+      chatId: ctx.chat.id,
+      enabled: true,
+      siteUrl,
+    });
     await ctx.reply("Застосунок студії відкривається кнопкою нижче.", {
-      reply_markup: openAppInlineKeyboard(siteUrl),
+      reply_markup: studentAppReplyKeyboard(siteUrl),
     });
   });
 }
