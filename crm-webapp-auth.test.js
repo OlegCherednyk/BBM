@@ -1,7 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { validateTelegramInitData } from "./crm-webapp-auth.js";
+import {
+  createLaunchToken,
+  validateLaunchToken,
+  validateTelegramInitData,
+} from "./crm-webapp-auth.js";
 
 const BOT_TOKEN = "123456:TESTTOKEN";
 
@@ -112,5 +116,57 @@ describe("validateTelegramInitData", () => {
     const result = validateTelegramInitData(initData, BOT_TOKEN, { nowMs: now * 1000 });
     assert.equal(result.ok, false);
     assert.equal(result.reason, "missing_user");
+  });
+});
+
+describe("launch token", () => {
+  it("accepts a signed token for the same user before expiry", () => {
+    const now = 1_800_000_000;
+    const token = createLaunchToken({
+      userId: 111,
+      botToken: BOT_TOKEN,
+      nowMs: now * 1000,
+    });
+    const result = validateLaunchToken(token, BOT_TOKEN, { nowMs: now * 1000 });
+    assert.equal(result.ok, true);
+    assert.equal(result.user.id, 111);
+  });
+
+  it("rejects an expired launch token", () => {
+    const now = 1_800_000_000;
+    const token = createLaunchToken({
+      userId: 111,
+      botToken: BOT_TOKEN,
+      nowMs: now * 1000,
+      ttlSec: 30,
+    });
+    const result = validateLaunchToken(token, BOT_TOKEN, { nowMs: (now + 31) * 1000 });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "expired");
+  });
+
+  it("rejects a tampered launch token", () => {
+    const now = 1_800_000_000;
+    const token = createLaunchToken({
+      userId: 111,
+      botToken: BOT_TOKEN,
+      nowMs: now * 1000,
+    });
+    const tampered = token.replace(/^111\./, "222.");
+    const result = validateLaunchToken(tampered, BOT_TOKEN, { nowMs: now * 1000 });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "bad_hash");
+  });
+
+  it("rejects a token signed with a different bot token", () => {
+    const now = 1_800_000_000;
+    const token = createLaunchToken({
+      userId: 111,
+      botToken: "999:OTHER",
+      nowMs: now * 1000,
+    });
+    const result = validateLaunchToken(token, BOT_TOKEN, { nowMs: now * 1000 });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "bad_hash");
   });
 });

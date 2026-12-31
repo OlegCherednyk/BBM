@@ -64,6 +64,7 @@ export function createStudentBotHandlers({
   env = process.env,
   now = () => new Date(),
   siteUrl = "https://mozok-tilo-ruh.kyiv.ua",
+  botToken = "",
   state = new Map(),
 } = {}) {
   async function flagState() {
@@ -108,6 +109,7 @@ export function createStudentBotHandlers({
       onlyTelegramUserId: ctx.from.id,
       skipDedup: true,
       siteUrl,
+      botToken,
     });
     return { handled: true };
   }
@@ -130,15 +132,22 @@ export function createStudentBotHandlers({
     return findStudentByTelegram(supabase, ctx.from.id);
   }
 
-  function withStudentKeyboard(extra = {}) {
+  function studentKeyboard(userId) {
+    return studentAppReplyKeyboard(siteUrl, { userId, botToken });
+  }
+
+  function withStudentKeyboard(ctx, extra = {}) {
     const markup = extra.reply_markup;
     if (markup?.inline_keyboard) return extra;
     if (markup?.keyboard?.flat().some((btn) => btn.request_contact)) return extra;
-    return { ...extra, reply_markup: studentAppReplyKeyboard(siteUrl) };
+    return {
+      ...extra,
+      reply_markup: studentKeyboard(ctx.from.id),
+    };
   }
 
   async function replyHtml(ctx, text, extra = {}) {
-    await ctx.reply(text, htmlOptions(withStudentKeyboard(extra)));
+    await ctx.reply(text, htmlOptions(withStudentKeyboard(ctx, extra)));
   }
 
   async function editOrReply(ctx, text, extra = {}) {
@@ -151,7 +160,7 @@ export function createStudentBotHandlers({
         // Telegram rejects identical edits; fall through to a new message.
       }
     }
-    await ctx.reply(text, htmlOptions(withStudentKeyboard(extra)));
+    await ctx.reply(text, htmlOptions(withStudentKeyboard(ctx, extra)));
   }
 
   async function toast(ctx, text) {
@@ -161,7 +170,7 @@ export function createStudentBotHandlers({
   }
 
   async function showAppHome(ctx, text) {
-    await replyHtml(ctx, text, { reply_markup: studentAppReplyKeyboard(siteUrl) });
+    await replyHtml(ctx, text, { reply_markup: studentKeyboard(ctx.from.id) });
   }
 
   async function upcoming(settings) {
@@ -303,7 +312,7 @@ export function createStudentBotHandlers({
   async function showWeeklyList(ctx, student, settings, { page = 0, kind = "weekly_request" } = {}) {
     const mine = await filteredWeeklySessions(student, settings);
     await editOrReply(ctx, formatWeeklyPromptHtml(mine, { kind, page }), {
-      reply_markup: studentAppReplyKeyboard(siteUrl),
+      reply_markup: studentKeyboard(ctx.from.id),
     });
   }
 

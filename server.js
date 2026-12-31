@@ -5240,12 +5240,14 @@ if (bot) {
     supabase: supabaseAdmin,
     env: process.env,
     siteUrl: wayforpaySiteUrl(),
+    botToken,
   });
 
   registerCrmStudentBot(bot, {
     supabase: supabaseAdmin,
     env: process.env,
     siteUrl: wayforpaySiteUrl(),
+    botToken,
   });
 
   bot.on("callback_query", async (ctx) => {
@@ -5454,6 +5456,7 @@ if (bot) {
         bot,
         env: process.env,
         siteUrl: wayforpaySiteUrl(),
+        botToken,
       });
       if (supabaseAdmin) {
         console.log("[lesson-vote-scheduler] init status=ok (supabase=connected, tick_interval_ms=60000)");

@@ -270,14 +270,16 @@ export function formatWeeklyPromptHtml(sessions, { kind = "weekly_request", page
   ].join("\n");
 }
 
-export function weeklyPromptKeyboard(siteUrl) {
+export function weeklyPromptKeyboard(siteUrl, launch = {}) {
   const origin = String(siteUrl || "https://mozok-tilo-ruh.kyiv.ua").replace(/\/$/, "");
+  const url = new URL(`${origin}/app`);
+  if (launch.token) url.searchParams.set("launch", launch.token);
   return {
     keyboard: [
       [
         {
           text: "📱 Відкрити застосунок",
-          web_app: { url: `${origin}/app` },
+          web_app: { url: url.toString() },
         },
       ],
     ],

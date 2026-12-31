@@ -1,5 +1,5 @@
 import express from "express";
-import { validateTelegramInitData } from "./crm-webapp-auth.js";
+import { validateLaunchToken, validateTelegramInitData } from "./crm-webapp-auth.js";
 import { isStudentAppEnabled } from "./crm-webapp-bot.js";
 import { handleDemoApi } from "./crm-webapp-demo.js";
 import {
@@ -163,10 +163,16 @@ export function createCrmWebApp({
       req.get("X-Telegram-Init-Data") ||
       req.get("Authorization")?.replace(/^tma\s+/i, "") ||
       "";
-    const auth = validateTelegramInitData(initData, botToken, {
-      nowMs: now().getTime(),
-      maxAgeSec,
-    });
+    const launchToken =
+      req.get("X-App-Launch-Token") ||
+      String(req.query.launch || "").trim() ||
+      "";
+    const auth = initData
+      ? validateTelegramInitData(initData, botToken, {
+          nowMs: now().getTime(),
+          maxAgeSec,
+        })
+      : validateLaunchToken(launchToken, botToken, { nowMs: now().getTime() });
     if (!auth.ok) {
       return res.status(401).json({ ok: false, reason: auth.reason || "unauthorized" });
     }

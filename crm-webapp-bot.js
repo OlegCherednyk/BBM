@@ -1,3 +1,4 @@
+import { createLaunchToken } from "./crm-webapp-auth.js";
 import { readCrmFlag } from "./crm-settings.js";
 import {
   collectCrmTesters,
@@ -15,11 +16,12 @@ export const STUDENT_BOT_COMMANDS = [
 const appliedMenu = new Map();
 const appliedCommands = new Map();
 
-export function studentAppUrl(siteUrl, screen) {
+export function studentAppUrl(siteUrl, screen, launchToken) {
   const origin = String(siteUrl || "https://mozok-tilo-ruh.kyiv.ua").replace(/\/$/, "");
-  const base = `${origin}/app`;
-  if (!screen) return base;
-  return `${base}?screen=${encodeURIComponent(screen)}`;
+  const url = new URL(`${origin}/app`);
+  if (screen) url.searchParams.set("screen", screen);
+  if (launchToken) url.searchParams.set("launch", launchToken);
+  return url.toString();
 }
 
 export function openAppInlineKeyboard(siteUrl, { screen } = {}) {
@@ -35,13 +37,14 @@ export function openAppInlineKeyboard(siteUrl, { screen } = {}) {
   };
 }
 
-export function studentAppReplyKeyboard(siteUrl) {
+export function studentAppReplyKeyboard(siteUrl, { userId, botToken, nowMs = Date.now() } = {}) {
+  const launchToken = userId && botToken ? createLaunchToken({ userId, botToken, nowMs }) : "";
   return {
     keyboard: [
       [
         {
           text: APP_MENU_BUTTON_TEXT,
-          web_app: { url: studentAppUrl(siteUrl) },
+          web_app: { url: studentAppUrl(siteUrl, null, launchToken) },
         },
       ],
     ],
@@ -111,7 +114,7 @@ export async function isStudentAppEnabled({ supabase, env = process.env, user } 
   return isCrmV2ActiveForUser({ env, settings: flag.settings, user });
 }
 
-export function registerCrmWebAppBot(bot, { supabase, env = process.env, siteUrl } = {}) {
+export function registerCrmWebAppBot(bot, { supabase, env = process.env, siteUrl, botToken = "" } = {}) {
   if (!bot) return;
 
   bot.use(async (ctx, next) => {
@@ -136,7 +139,10 @@ export function registerCrmWebAppBot(bot, { supabase, env = process.env, siteUrl
       siteUrl,
     });
     await ctx.reply("Застосунок студії відкривається кнопкою нижче.", {
-      reply_markup: studentAppReplyKeyboard(siteUrl),
+      reply_markup: studentAppReplyKeyboard(siteUrl, {
+        userId: ctx.from.id,
+        botToken,
+      }),
     });
   });
 }

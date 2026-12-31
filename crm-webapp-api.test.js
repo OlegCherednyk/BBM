@@ -9,6 +9,7 @@ import { createMemoryCrmDb } from "./crm-memory-db.js";
 import { createCrmWebApp } from "./crm-webapp.js";
 import { isPublicStaticPath } from "./public-static.js";
 import { isCrmAppDemoAllowed } from "./crm-webapp.js";
+import { createLaunchToken } from "./crm-webapp-auth.js";
 
 const BOT_TOKEN = "123456:TESTTOKEN";
 const NOW = DateTime.fromISO("2027-01-03T10:00:00", { zone: "Europe/Kyiv" }).toJSDate();
@@ -191,6 +192,8 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /data-go="privacy"/);
     assert.match(js, /BackButton/);
     assert.match(js, /function inTelegram\(/);
+    assert.match(js, /X-App-Launch-Token/);
+    assert.match(js, /id="retry-boot"/);
     assert.match(js, /inTelegram\(\)\s*\?\s*""/);
     assert.doesNotMatch(js, /href="\$\{rules\}"/);
     assert.doesNotMatch(js, /href="\$\{privacy\}"/);
@@ -230,6 +233,45 @@ describe("CRM Mini App auth and gating", () => {
         const res = await api(base, "/api/app/me");
         assert.equal(res.status, 401);
         assert.equal(res.json.ok, false);
+        assert.equal(res.json.reason, "missing");
+      },
+    );
+  });
+
+  it("accepts a signed launch token when initData is missing", async () => {
+    const db = createMemoryCrmDb();
+    seedCatalog(db, { flagOn: false, testers: ["111"] });
+    db.tables.students.push({
+      id: "stu-1",
+      telegram_user_id: 111,
+      display_name: "Олена",
+      phone: "380501234567",
+    });
+    const token = createLaunchToken({
+      userId: 111,
+      botToken: BOT_TOKEN,
+      nowMs: NOW.getTime(),
+    });
+    await withServer(
+      { supabase: db, botToken: BOT_TOKEN, env: { NODE_ENV: "test" }, now: () => NOW },
+      async (base) => {
+        const res = await api(base, "/api/app/me", {
+          headers: { "X-App-Launch-Token": token },
+        });
+        assert.equal(res.status, 200);
+        assert.equal(res.json.registered, true);
+      },
+    );
+  });
+
+  it("rejects an unsigned user id query instead of a launch token", async () => {
+    const db = createMemoryCrmDb();
+    seedCatalog(db, { flagOn: true });
+    await withServer(
+      { supabase: db, botToken: BOT_TOKEN, env: { NODE_ENV: "test" }, now: () => NOW },
+      async (base) => {
+        const res = await api(base, "/api/app/me?user_id=111");
+        assert.equal(res.status, 401);
       },
     );
   });
