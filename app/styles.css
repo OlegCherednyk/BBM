@@ -465,6 +465,7 @@ input[type="text"], input[type="tel"] {
 .price-card__lead { margin: 0; color: var(--muted); font-size: 13px; }
 .price-pack-list, .price-terms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; overflow: visible; }
 .price-card { overflow: visible; }
+.price-pack-list > li { display: block; }
 .price-pack {
   position: relative;
   display: grid;
@@ -473,10 +474,19 @@ input[type="text"], input[type="tel"] {
   align-items: center;
   column-gap: 10px;
   row-gap: 6px;
+  width: 100%;
   padding: 12px 14px;
   border: 1px solid #e8d9cd;
   border-radius: 14px;
   background: #fffaf6;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.price-pack:active {
+  opacity: 0.86;
+  transform: scale(0.985);
 }
 .price-pack strong, .price-pack__per {
   font-family: "Martian Mono", monospace;
@@ -557,6 +567,9 @@ input[type="text"], input[type="tel"] {
 }
 .price-buy {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 32px;
   padding: 6px 8px;
