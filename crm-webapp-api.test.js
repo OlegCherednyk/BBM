@@ -145,6 +145,8 @@ describe("CRM Mini App static path", () => {
     assert.equal(isPublicStaticPath("/app/index.html"), true);
     assert.equal(isPublicStaticPath("/app/app.js"), true);
     assert.equal(isPublicStaticPath("/app/styles.css"), true);
+    assert.equal(isPublicStaticPath("/app/fonts/FixelVariable.woff2"), true);
+    assert.equal(isPublicStaticPath("/app/fonts/MartianMono-Variable.woff2"), true);
     assert.equal(isPublicStaticPath("/.env"), false);
     assert.equal(isPublicStaticPath("/server.js"), false);
   });

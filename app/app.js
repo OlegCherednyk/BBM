@@ -16,15 +16,17 @@ const state = {
   bank: "all",
   direction: "all",
   error: "",
+  registerError: "",
+  sheet: null,
 };
 
 const titles = {
-  week: "Мій тиждень",
-  schedule: "Розклад",
-  subscription: "Мій абонемент",
-  payment: "Оплата",
-  settings: "Налаштування",
-  register: "Реєстрація",
+  week: "мій тиждень",
+  schedule: "розклад",
+  subscription: "мій абонемент",
+  payment: "оплата",
+  settings: "налаштування",
+  register: "реєстрація",
 };
 
 function haptic(kind = "light") {
@@ -42,8 +44,10 @@ function applyTheme() {
     forcedTheme ||
     tg?.colorScheme ||
     (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  document.documentElement.dataset.theme = scheme === "dark" ? "dark" : "light";
-  const bg = scheme === "dark" ? "#1a120d" : "#fff2ec";
+  const dark = scheme === "dark";
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const bg = dark ? "#351D13" : "#FFF1EA";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   try {
     tg?.setHeaderColor?.(bg);
     tg?.setBackgroundColor?.(bg);
@@ -74,16 +78,24 @@ async function api(path, options = {}) {
   return { status: res.status, json };
 }
 
-function formatWhen(iso) {
+function kyivParts(iso) {
   const date = new Date(iso);
-  return new Intl.DateTimeFormat("uk-UA", {
-    weekday: "short",
+  const weekday = new Intl.DateTimeFormat("uk-UA", { weekday: "short", timeZone: "Europe/Kyiv" })
+    .format(date)
+    .replace(".", "")
+    .toUpperCase();
+  const day = new Intl.DateTimeFormat("uk-UA", {
     day: "2-digit",
     month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
     timeZone: "Europe/Kyiv",
   }).format(date);
+  const time = new Intl.DateTimeFormat("uk-UA", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Europe/Kyiv",
+  }).format(date);
+  return { weekday, day, time, key: `${weekday} ${day}` };
 }
 
 function bankLabel(bank) {
@@ -93,14 +105,36 @@ function bankLabel(bank) {
 function formatLabel(format) {
   if (format === "subscription") return "абонемент";
   if (format === "online") return "онлайн";
-  return "разово";
+  return "студія · разово";
+}
+
+function spotsCount(free) {
+  return Math.max(0, Math.floor(Number(free) || 0));
+}
+
+function spotsLabel(free) {
+  const n = spotsCount(free);
+  if (n <= 0) return "немає місць";
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} місце`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} місця`;
+  return `${n} місць`;
+}
+
+function chevrons() {
+  return `<span class="chev" aria-hidden="true"><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i><i>&gt;</i></span>`;
+}
+
+function cta(label, attrs = "") {
+  return `<button class="btn" type="button" ${attrs}><span>${label}</span>${chevrons()}</button>`;
 }
 
 function setMainButton(text, onClick) {
   if (!tg?.MainButton) return;
+  tg.MainButton.offClick();
   if (!text) {
     tg.MainButton.hide();
-    tg.MainButton.offClick();
     return;
   }
   tg.MainButton.setText(text);
@@ -119,41 +153,55 @@ function setBack(visible, onClick) {
   tg.BackButton.onClick(onClick);
 }
 
+function sheetFocusables() {
+  return [...document.querySelectorAll("#sheet-card button, #sheet-card a, #sheet-card input")];
+}
+
 function closeSheet() {
+  const opener = state.sheet?.opener;
   document.getElementById("sheet").hidden = true;
+  document.getElementById("app")?.removeAttribute("inert");
+  state.sheet = null;
   setBack(false);
   setMainButton("");
+  opener?.focus?.();
 }
 
 function openSheet(html) {
   const sheet = document.getElementById("sheet");
+  const opener = document.activeElement;
   document.getElementById("sheet-card").innerHTML = html;
   sheet.hidden = false;
+  document.getElementById("app")?.setAttribute("inert", "");
+  state.sheet = { ...(state.sheet || {}), opener };
   setBack(true, closeSheet);
+  sheetFocusables()[0]?.focus();
 }
 
 function renderTabs() {
   const tabs = document.getElementById("tabs");
-  const registered = Boolean(state.me?.registered);
-  tabs.hidden = !registered;
+  tabs.hidden = !state.me?.registered;
   for (const button of tabs.querySelectorAll("button")) {
-    button.classList.toggle("is-on", button.dataset.screen === state.screen);
+    const on = button.dataset.screen === state.screen;
+    button.classList.toggle("is-on", on);
+    if (on) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   }
 }
 
 function render() {
-  document.getElementById("screen-title").textContent = titles[state.screen] || "Студія";
+  document.getElementById("screen-title").textContent = titles[state.screen] || "студія";
   const name = state.me?.student?.displayName || state.me?.telegram?.firstName || "";
-  document.getElementById("hello").textContent = name ? `Привіт, ${name}` : "";
+  document.getElementById("hello").textContent = name ? `привіт, ${name}` : "";
   const root = document.getElementById("screen");
   if (state.error) {
     renderTabs();
-    root.innerHTML = `<section class="card error"><h2>Не вийшло</h2><p class="meta">${state.error}</p></section>`;
+    root.innerHTML = `<section class="quote reveal"><h2>не вийшло</h2><p class="body">${state.error}</p></section>`;
     return;
   }
   if (!state.me) {
     renderTabs();
-    root.innerHTML = `<section class="card"><p class="meta">Завантажуємо студію…</p></section>`;
+    root.innerHTML = `<p class="meta reveal">завантажуємо студію…</p>`;
     return;
   }
   if (!state.me.registered) {
@@ -176,98 +224,143 @@ function render() {
 function renderRegister() {
   const botUrl = state.me?.botUrl || "https://t.me/MozokTiloRuh_bot";
   return `
-    <section class="card stack">
-      <h2>Спочатку познайомимось</h2>
-      <p class="meta">Щоб бачити розклад і записи, залиш ім’я та телефон. Можна також завершити реєстрацію в боті.</p>
-      <label class="field">Ім’я
-        <input id="reg-name" type="text" maxlength="80" value="${state.me?.telegram?.firstName || ""}" />
+    <section class="stack reveal">
+      <div class="quote">
+        <h2>спочатку познайомимось</h2>
+        <p class="body">щоб бачити розклад і записи, залиш ім’я та телефон. можна також завершити реєстрацію в боті.</p>
+      </div>
+      <label class="field">ім’я
+        <input id="reg-name" name="name" type="text" maxlength="80" autocomplete="name" value="${state.me?.telegram?.firstName || ""}" />
       </label>
-      <label class="field">Телефон
-        <input id="reg-phone" type="tel" inputmode="tel" placeholder="0501234567" />
+      <label class="field">телефон
+        <input id="reg-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0501234567…" />
       </label>
-      <button class="btn" id="reg-save" type="button">Зберегти</button>
-      <button class="btn btn--ghost" id="reg-contact" type="button">Поділитися контактом Telegram</button>
-      <a class="btn btn--ghost" href="${botUrl}" id="reg-bot">Повернутися в бот</a>
+      ${state.registerError ? `<p class="form-error" id="reg-error" role="alert" tabindex="-1">${state.registerError}</p>` : ""}
+      ${cta("зберегти", 'id="reg-save"')}
+      <button class="btn btn--brown" id="reg-contact" type="button"><span>поділитися контактом</span>${chevrons()}</button>
+      <a class="btn btn--white" href="${botUrl}" id="reg-bot"><span>повернутися в бот</span>${chevrons()}</a>
     </section>
   `;
 }
 
+function bookingCard(row, { next = false } = {}) {
+  const when = kyivParts(row.startsAt);
+  const left = row.bank === "left";
+  return `
+    <article class="${next ? "next" : `card${left ? " card--left" : ""}`} reveal">
+      <p class="when">${when.weekday} ${when.day} · ${when.time}</p>
+      <h2>${row.title}</h2>
+      <p class="meta">${formatLabel(row.format)}${left ? " · лівий берег" : ""}</p>
+      <button class="btn ${next ? "btn--cream" : ""}" data-cancel="${row.sessionId}" data-late="${row.lateCancel ? "1" : "0"}" type="button">
+        <span>скасувати</span>${chevrons()}
+      </button>
+    </article>
+  `;
+}
+
 function renderWeek() {
-  const bookings = state.week?.bookings || [];
+  const bookings = [...(state.week?.bookings || [])].sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)));
   if (!bookings.length) {
-    return `<section class="card empty"><h2>Поки тихо</h2><p class="meta">На найближчі практики ти ще не записана. Відкрий розклад і обери зручний час.</p><button class="btn" data-go="schedule" type="button">Дивитися розклад</button></section>`;
+    return `
+      <section class="quote reveal">
+        <h2>поки тихо</h2>
+        <p class="body">на найближчі практики ти ще не записана. відкрий розклад і обери зручний час.</p>
+      </section>
+      ${cta("дивитися розклад", 'data-go="schedule"')}
+    `;
   }
-  return bookings
-    .map(
-      (row) => `
-      <article class="card">
-        <div class="row">
-          <h2>${row.title}</h2>
-          <span class="pill ${row.lateCancel ? "pill--warn" : "pill--ok"}">${formatLabel(row.format)}</span>
-        </div>
-        <p class="meta">${formatWhen(row.startsAt)} · ${bankLabel(row.bank)}<br>${row.placeName || ""}</p>
-        <button class="btn btn--ghost" data-cancel="${row.sessionId}" data-late="${row.lateCancel ? "1" : "0"}" type="button">Скасувати</button>
-      </article>`,
-    )
-    .join("");
+  const [next, ...rest] = bookings;
+  return `
+    <p class="kicker reveal">далі для тебе</p>
+    ${bookingCard(next, { next: true })}
+    ${
+      rest.length
+        ? `<p class="kicker reveal">далі цього тижня</p>${rest.map((row) => bookingCard(row)).join("")}`
+        : ""
+    }
+    ${cta("відкрити розклад", 'data-go="schedule"')}
+  `;
+}
+
+function groupByDay(sessions) {
+  const groups = [];
+  for (const session of sessions) {
+    const parts = kyivParts(session.startsAt);
+    const last = groups.at(-1);
+    if (!last || last.key !== parts.key) groups.push({ key: parts.key, items: [session] });
+    else last.items.push(session);
+  }
+  return groups;
 }
 
 function renderSchedule() {
   const directions = state.schedule?.directions || [];
   const sessions = state.schedule?.sessions || [];
   const chips = `
-    <div class="filters">
-      <button class="chip ${state.bank === "all" ? "is-on" : ""}" data-bank="all" type="button">Обидва береги</button>
-      <button class="chip ${state.bank === "right" ? "is-on" : ""}" data-bank="right" type="button">Правий</button>
-      <button class="chip ${state.bank === "left" ? "is-on" : ""}" data-bank="left" type="button">Лівий</button>
+    <div class="legend reveal">
+      <span><i class="swatch swatch--right" aria-hidden="true"></i>правий</span>
+      <span><i class="swatch swatch--left" aria-hidden="true"></i>лівий</span>
     </div>
-    <div class="filters">
-      <button class="chip ${state.direction === "all" ? "is-on" : ""}" data-direction="all" type="button">Усі напрями</button>
+    <div class="filters reveal">
+      <button class="chip ${state.bank === "all" ? "is-on" : ""}" data-bank="all" type="button" aria-pressed="${state.bank === "all"}">обидва</button>
+      <button class="chip ${state.bank === "right" ? "is-on" : ""}" data-bank="right" type="button" aria-pressed="${state.bank === "right"}">правий</button>
+      <button class="chip ${state.bank === "left" ? "is-on" : ""}" data-bank="left" type="button" aria-pressed="${state.bank === "left"}">лівий</button>
+    </div>
+    <div class="filters reveal">
+      <button class="chip ${state.direction === "all" ? "is-on" : ""}" data-direction="all" type="button" aria-pressed="${state.direction === "all"}">усі напрями</button>
       ${directions
         .map(
           (row) =>
-            `<button class="chip ${state.direction === row.slug ? "is-on" : ""}" data-direction="${row.slug}" type="button">${row.name}</button>`,
+            `<button class="chip ${state.direction === row.slug ? "is-on" : ""}" data-direction="${row.slug}" type="button" aria-pressed="${state.direction === row.slug}">${row.name}</button>`,
         )
         .join("")}
     </div>
   `;
   if (!sessions.length) {
-    return `${chips}<section class="card empty"><p class="meta">На ці фільтри найближчих практик немає.</p></section>`;
+    return `${chips}<section class="quote reveal"><p class="body">на ці фільтри найближчих практик немає. спробуй інший берег або напрям.</p></section>`;
   }
-  return (
-    chips +
-    sessions
-      .map((row) => {
-        const full = Number(row.free) <= 0;
-        return `
-        <article class="card">
-          <div class="row">
-            <h2>${row.directionName}</h2>
-            <span class="pill ${full ? "pill--full" : "pill--ok"}">${full ? "місць немає" : `вільно ${row.free}`}</span>
-          </div>
-          <p class="meta">${formatWhen(row.startsAt)} · ${bankLabel(row.bank)}<br>${row.address || row.placeName || ""}</p>
-          <button class="btn" data-book="${row.id}" type="button" ${full || row.alreadyBooked ? "disabled" : ""}>
-            ${row.alreadyBooked ? "Ти вже в списку" : full ? "Немає місць" : "Записатися"}
-          </button>
-        </article>`;
-      })
-      .join("")
-  );
+  const timeline = groupByDay(sessions)
+    .map((group) => {
+      const slots = group.items
+        .map((row) => {
+          const when = kyivParts(row.startsAt);
+          const full = spotsCount(row.free) <= 0;
+          const left = row.bank === "left";
+          const disabled = full || row.alreadyBooked;
+          return `
+            <div class="slot reveal">
+              <div class="slot__time">${when.time}</div>
+              <article class="card${left ? " card--left" : ""}">
+                <button class="card-hit" data-book="${row.id}" type="button" ${disabled ? "disabled" : ""}>
+                  <h3>${row.directionName}</h3>
+                  <p class="spots">${spotsLabel(row.free)}</p>
+                  <p class="meta">${left ? "· лівий берег · " : ""}${row.address || row.placeName || ""}</p>
+                  <p class="meta">${row.alreadyBooked ? "ти вже в списку" : full ? "місць немає" : "торкнись, щоб обрати формат"}</p>
+                </button>
+              </article>
+            </div>
+          `;
+        })
+        .join("");
+      return `<p class="day">${group.key}</p>${slots}`;
+    })
+    .join("");
+  return `${chips}<div class="timeline">${timeline}</div>`;
 }
 
 function renderSubscription() {
   const sub = state.subscription?.subscription;
   if (!sub) {
-    return `<section class="card"><h2>Абонемента немає</h2><p class="meta">${state.subscription?.message || "Можна записатися разово або онлайн."}</p></section>`;
+    return `<section class="quote reveal"><h2>абонемента немає</h2><p class="body">${state.subscription?.message || "можна записатися разово або онлайн."}</p></section>`;
   }
   const remain = sub.unlimited ? "∞" : String(sub.remaining ?? "—");
   return `
-    <section class="card">
-      <p class="meta">${sub.title}</p>
+    <section class="reveal">
+      <p class="kicker">${sub.title}</p>
       <div class="big-number">${remain}</div>
-      <p class="meta">${sub.unlimited ? "Безліміт відвідувань" : `Залишилось із ${sub.total ?? "—"}`}</p>
-      <p class="meta">Діє до: ${sub.validUntil || "після першої практики"}</p>
-      ${sub.expired ? `<p class="pill pill--warn">Уже завершився</p>` : `<p class="pill pill--ok">Активний</p>`}
+      <p class="body">${sub.unlimited ? "безліміт відвідувань" : `залишилось із ${sub.total ?? "—"}`}</p>
+      <p class="meta">діє до ${sub.validUntil || "після першої практики"}</p>
+      <p class="spots">${sub.expired ? "уже завершився" : "активний"}</p>
     </section>
   `;
 }
@@ -275,11 +368,11 @@ function renderSubscription() {
 function renderPayment() {
   const prices = state.payment?.prices || [];
   return `
-    <section class="card stub">
-      <h2>Оплата скоро</h2>
-      <p class="meta">${state.payment?.message || "Оплата скоро. Поки що можна оплатити в студії."}</p>
+    <section class="quote reveal">
+      <h2>оплата скоро</h2>
+      <p class="body">${state.payment?.message || "оплата скоро. поки що можна оплатити в студії."}</p>
     </section>
-    <section class="card">
+    <section class="reveal">
       ${prices.map((row) => `<div class="price-row"><span>${row.label}</span><strong>${row.amount}</strong></div>`).join("")}
     </section>
   `;
@@ -288,14 +381,14 @@ function renderPayment() {
 function renderSettings() {
   const settings = state.settings?.settings || { weeklyRequest: true, quietMode: false };
   return `
-    <button class="toggle ${settings.weeklyRequest ? "is-on" : ""}" data-toggle="weeklyRequest" type="button">
-      <span>Недільний запит на тиждень</span><span class="switch"></span>
+    <button class="toggle ${settings.weeklyRequest ? "is-on" : ""}" data-toggle="weeklyRequest" type="button" aria-pressed="${settings.weeklyRequest}">
+      <span>недільний запит</span><span class="toggle__state">${settings.weeklyRequest ? "увімкнено" : "вимкнено"}</span>
     </button>
-    <button class="toggle ${settings.quietMode ? "is-on" : ""}" data-toggle="quietMode" type="button">
-      <span>Тихий режим</span><span class="switch"></span>
+    <button class="toggle ${settings.quietMode ? "is-on" : ""}" data-toggle="quietMode" type="button" aria-pressed="${settings.quietMode}">
+      <span>тихий режим</span><span class="toggle__state">${settings.quietMode ? "увімкнено" : "вимкнено"}</span>
     </button>
-    <section class="card">
-      <p class="meta">Сповіщення й далі приходять у Telegram. Тут лише вимикачі нагадувань.</p>
+    <section class="quote reveal">
+      <p class="body">сповіщення й далі приходять у telegram. тут лише вимикачі нагадувань.</p>
     </section>
   `;
 }
@@ -308,17 +401,23 @@ function bindRegister() {
 
 async function submitRegister() {
   haptic("medium");
+  const save = document.getElementById("reg-save");
   const displayName = document.getElementById("reg-name")?.value || "";
   const phone = document.getElementById("reg-phone")?.value || "";
+  if (save) save.disabled = true;
   const res = await api("/api/app/register", {
     method: "POST",
     body: JSON.stringify({ displayName, phone }),
   });
   if (res.status !== 200) {
-    state.error = "Перевір ім’я і телефон.";
+    state.registerError = "перевір ім’я і телефон.";
     render();
+    document.getElementById("reg-error")?.focus?.();
+    document.getElementById("reg-name").value = displayName;
+    document.getElementById("reg-phone").value = phone;
     return;
   }
+  state.registerError = "";
   haptic("success");
   await boot();
 }
@@ -326,7 +425,7 @@ async function submitRegister() {
 function requestContact() {
   haptic("light");
   if (!tg?.requestContact) {
-    state.error = "Надішли телефон у формі або заверши реєстрацію в боті.";
+    state.error = "надішли телефон у формі або заверши реєстрацію в боті.";
     render();
     return;
   }
@@ -341,7 +440,7 @@ function requestContact() {
         return;
       }
     }
-    state.error = "Контакт пішов у бот. Якщо профіль ще не з’явився, заповни форму або відкрий бота.";
+    state.error = "контакт пішов у бот. якщо профіль ще не з’явився, заповни форму або відкрий бота.";
     render();
   });
 }
@@ -379,38 +478,65 @@ function openFormatSheet(sessionId) {
   const session = (state.schedule?.sessions || []).find((row) => row.id === sessionId);
   if (!session) return;
   haptic("light");
-  const labels = { subscription: "Абонемент", single: "Студія · разово", online: "Онлайн" };
+  const labels = { subscription: "абонемент", single: "студія · разово", online: "онлайн" };
+  const when = kyivParts(session.startsAt);
+  state.sheet = { step: "format", sessionId };
   openSheet(`
-    <h2>${session.directionName}</h2>
-    <p class="meta">${formatWhen(session.startsAt)} · обери формат</p>
+    <h2 id="sheet-title">${session.directionName}</h2>
+    <p class="when">${when.weekday} ${when.day} · ${when.time}</p>
+    <p class="body">обери формат</p>
     <div class="stack">
       ${(session.formats || [])
-        .map((format) => `<button class="btn" data-format="${format}" type="button">${labels[format] || format}</button>`)
+        .map(
+          (format) =>
+            `<button class="btn" data-format="${format}" type="button"><span>${labels[format] || format}</span>${chevrons()}</button>`,
+        )
         .join("")}
-      <button class="btn btn--ghost" id="sheet-close" type="button">Закрити</button>
+      <button class="btn btn--brown" id="sheet-close" type="button"><span>закрити</span>${chevrons()}</button>
     </div>
   `);
   document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
   document.querySelectorAll("[data-format]").forEach((button) => {
-    button.addEventListener("click", () => bookSession(sessionId, button.dataset.format));
+    button.addEventListener("click", () => openConfirmSheet(sessionId, button.dataset.format));
   });
-  const first = session.formats?.[0];
-  if (first) setMainButton(labels[first] || "Записатися", () => bookSession(sessionId, first));
+}
+
+function openConfirmSheet(sessionId, format) {
+  const session = (state.schedule?.sessions || []).find((row) => row.id === sessionId);
+  if (!session) return;
+  haptic("light");
+  const when = kyivParts(session.startsAt);
+  state.sheet = { step: "confirm", sessionId, format };
+  openSheet(`
+    <h2 id="sheet-title">підтвердити запис</h2>
+    <h3>${session.directionName}</h3>
+    <p class="when">${when.weekday} ${when.day} · ${when.time}</p>
+    <p class="meta">${formatLabel(format)} · ${spotsLabel(session.free)}</p>
+    ${cta("так, записатися", 'id="confirm-book"')}
+    <button class="btn btn--brown" id="sheet-close" type="button"><span>назад до формату</span>${chevrons()}</button>
+  `);
+  document.getElementById("confirm-book")?.addEventListener("click", () => bookSession(sessionId, format));
+  document.getElementById("sheet-close")?.addEventListener("click", () => openFormatSheet(sessionId));
+  setMainButton("Так, записатися", () => bookSession(sessionId, format));
 }
 
 async function bookSession(sessionId, format) {
   haptic("medium");
+  const confirm = document.getElementById("confirm-book");
+  if (confirm) confirm.disabled = true;
   const res = await api("/api/app/book", {
     method: "POST",
     body: JSON.stringify({ sessionId, format }),
   });
   closeSheet();
   if (res.status !== 200) {
-    state.error = res.json?.reason === "capacity" ? "Вільних місць уже немає." : "Не вдалося записатися.";
+    state.error = res.json?.reason === "capacity" ? "вільних місць уже немає." : "не вдалося записатися.";
     render();
     return;
   }
   haptic("success");
+  const status = document.getElementById("status");
+  if (status) status.textContent = "запис підтверджено";
   await go("week");
 }
 
@@ -418,10 +544,10 @@ async function cancelBooking(sessionId, late) {
   haptic(late ? "warning" : "light");
   if (late) {
     openSheet(`
-      <h2>Скасувати пізно?</h2>
-      <p class="meta">До практики менше доби, вона спишеться. Підтвердити скасування?</p>
-      <button class="btn btn--danger" id="confirm-late" type="button">Так, скасувати</button>
-      <button class="btn btn--ghost" id="sheet-close" type="button">Залишити запис</button>
+      <h2 id="sheet-title">скасувати пізно?</h2>
+      <div class="quote"><p class="body">до практики менше доби, вона спишеться. підтвердити скасування?</p></div>
+      <button class="btn btn--brown" id="confirm-late" type="button"><span>так, скасувати</span>${chevrons()}</button>
+      <button class="btn" id="sheet-close" type="button"><span>залишити запис</span>${chevrons()}</button>
     `);
     document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
     document.getElementById("confirm-late")?.addEventListener("click", () => sendCancel(sessionId, true));
@@ -432,6 +558,8 @@ async function cancelBooking(sessionId, late) {
 }
 
 async function sendCancel(sessionId, confirmLate) {
+  const lateBtn = document.getElementById("confirm-late");
+  if (lateBtn) lateBtn.disabled = true;
   const res = await api("/api/app/cancel", {
     method: "POST",
     body: JSON.stringify({ sessionId, confirmLate }),
@@ -443,7 +571,7 @@ async function sendCancel(sessionId, confirmLate) {
   }
   closeSheet();
   if (res.status !== 200) {
-    state.error = "Не вдалося скасувати.";
+    state.error = "не вдалося скасувати.";
     render();
     return;
   }
@@ -509,17 +637,17 @@ async function boot() {
   }
   const me = await api("/api/app/me");
   if (me.status === 401) {
-    state.error = "Відкрий застосунок із Telegram-бота студії.";
+    state.error = "відкрий застосунок із telegram-бота студії.";
     render();
     return;
   }
   if (me.status === 403) {
-    state.error = "Застосунок поки доступний тестувальницям студії.";
+    state.error = "застосунок поки доступний тестувальницям студії.";
     render();
     return;
   }
   if (me.status !== 200) {
-    state.error = "Не вдалося відкрити кабінет.";
+    state.error = "не вдалося відкрити кабінет.";
     render();
     return;
   }
@@ -537,6 +665,26 @@ document.getElementById("tabs").addEventListener("click", (event) => {
 });
 document.getElementById("sheet").addEventListener("click", (event) => {
   if (event.target.id === "sheet") closeSheet();
+});
+document.addEventListener("keydown", (event) => {
+  if (document.getElementById("sheet").hidden) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeSheet();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const items = sheetFocusables();
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 tg?.onEvent?.("themeChanged", applyTheme);
 

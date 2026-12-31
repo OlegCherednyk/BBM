@@ -4,34 +4,34 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FFF1EA" />
     <title>mozok.tilo.ruh</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="/app/fonts/FixelVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/app/fonts/MartianMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/app/styles.css" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
+    <div class="grain" aria-hidden="true"></div>
+    <p class="brand-mark brand-mark--tl" translate="no">mozok.tilo.ruh</p>
+    <p class="brand-mark brand-mark--tr" translate="no">mozok.tilo.ruh</p>
     <div class="app" id="app">
       <header class="top">
-        <p class="brand">mozok.tilo.ruh</p>
-        <h1 id="screen-title">Мій тиждень</h1>
-        <p class="hello" id="hello"></p>
+        <p class="kicker" id="hello"></p>
+        <h1 id="screen-title">мій тиждень</h1>
       </header>
-      <main id="screen" class="screen" aria-live="polite"></main>
-      <nav class="tabs" id="tabs" hidden>
-        <button type="button" data-screen="week">Тиждень</button>
-        <button type="button" data-screen="schedule">Розклад</button>
-        <button type="button" data-screen="subscription">Абонемент</button>
-        <button type="button" data-screen="payment">Оплата</button>
-        <button type="button" data-screen="settings">Ще</button>
+      <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+      <main id="screen" class="screen"></main>
+      <nav class="tabs" id="tabs" hidden aria-label="Розділи кабінету">
+        <button type="button" data-screen="week">тиждень</button>
+        <button type="button" data-screen="schedule">розклад</button>
+        <button type="button" data-screen="subscription">абонемент</button>
+        <button type="button" data-screen="payment">оплата</button>
+        <button type="button" data-screen="settings">ще</button>
       </nav>
     </div>
     <div class="sheet" id="sheet" hidden>
-      <div class="sheet__card" id="sheet-card"></div>
+      <div class="sheet__card" id="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
     </div>
     <script type="module" src="/app/app.js"></script>
   </body>

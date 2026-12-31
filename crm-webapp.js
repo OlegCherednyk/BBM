@@ -509,8 +509,8 @@ export function appShellHeaders() {
     "Content-Security-Policy": [
       "default-src 'self'",
       "script-src 'self' https://telegram.org",
-      "style-src 'self' https://fonts.googleapis.com",
-      "font-src https://fonts.gstatic.com",
+      "style-src 'self'",
+      "font-src 'self'",
       "img-src 'self' data:",
       "connect-src 'self'",
       "frame-ancestors https://web.telegram.org https://telegram.org https://*.telegram.org",
