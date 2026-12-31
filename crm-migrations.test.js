@@ -107,4 +107,13 @@ describe("CRM stage-1 migrations", () => {
     assert.match(sql, /for update/i);
     assert.match(sql, /p_online_weight/);
   });
+
+  it("seeds crm_v2_testers as an empty jsonb array if the setting is missing", () => {
+    const files = readMigrations();
+    const testers = files.find((file) => file.name.includes("crm_v2_testers"));
+    assert.ok(testers, "expected a crm_v2_testers migration file");
+    assert.match(testers.sql, /crm_v2_testers/);
+    assert.match(testers.sql, /'\[\]'::jsonb/);
+    assert.match(testers.sql, /on conflict \(key\) do nothing/i);
+  });
 });

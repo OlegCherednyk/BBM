@@ -2,7 +2,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test subscription-patch.test.js digest-png-fonts.test.js monthly-digest-png.test.js weekly-digest-png.test.js wayforpay.test.js open-day-landing.test.js open-day-seats.test.js open-day-visitors.test.js admin-nav.test.js stats-range.test.js admin-auth.test.js admin-ui-qa.test.js crm-rules.test.js crm-feature-flag.test.js crm-migrations.test.js public-prices.test.js crm-booking.test.js crm-student-bot.test.js"
+    "test": "node --test subscription-patch.test.js digest-png-fonts.test.js monthly-digest-png.test.js weekly-digest-png.test.js wayforpay.test.js open-day-landing.test.js open-day-seats.test.js open-day-visitors.test.js admin-nav.test.js stats-range.test.js admin-auth.test.js admin-ui-qa.test.js crm-rules.test.js crm-feature-flag.test.js crm-migrations.test.js public-prices.test.js crm-booking.test.js crm-student-bot.test.js crm-testers.test.js"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

@@ -2,6 +2,13 @@ import { DateTime } from "luxon";
 import { parseStartParam } from "./crm-start-param.js";
 import { readCrmFlag, textSetting } from "./crm-settings.js";
 import {
+  collectCrmTesters,
+  isCrmTester,
+  isCrmV2ActiveForUser,
+  isTeacherTelegramUser,
+} from "./crm-testers.js";
+import { sendWeeklyPrompts } from "./crm-weekly-prompt.js";
+import {
   bookPractice,
   cancelHoursFromSettings,
   cancelPracticeBooking,
@@ -92,7 +99,46 @@ export function createStudentBotHandlers({
   async function requireEnabled(ctx) {
     if (!isPrivate(ctx) || !supabase) return { enabled: false };
     const flag = await flagState();
-    return flag;
+    if (await isTeacherTelegramUser(supabase, ctx.from?.id)) {
+      return { ...flag, enabled: false, teacher: true };
+    }
+    return {
+      ...flag,
+      enabled: isCrmV2ActiveForUser({ env, settings: flag.settings, user: ctx.from }),
+    };
+  }
+
+  async function requireTester(ctx) {
+    if (!isPrivate(ctx) || !supabase) return false;
+    const flag = await flagState();
+    return isCrmTester(ctx.from, collectCrmTesters({ env, settings: flag.settings }));
+  }
+
+  async function sendTesterPrompt(ctx, kind) {
+    if (!(await requireTester(ctx))) return { handled: false };
+    const student = await currentStudent(ctx);
+    if (!isRegisteredStudent(student)) {
+      await ctx.reply("Спочатку натисни /start і поділися контактом.");
+      return { handled: true };
+    }
+    await sendWeeklyPrompts({
+      supabase,
+      telegram: ctx.telegram,
+      now: now(),
+      env,
+      kind,
+      onlyTelegramUserId: ctx.from.id,
+      skipDedup: true,
+    });
+    return { handled: true };
+  }
+
+  async function handleCrmTestWeek(ctx) {
+    return sendTesterPrompt(ctx, "weekly_request");
+  }
+
+  async function handleCrmTestReminder(ctx) {
+    return sendTesterPrompt(ctx, "weekly_reminder");
   }
 
   function userState(userId) {
@@ -336,7 +382,7 @@ export function createStudentBotHandlers({
     const flag = await requireEnabled(ctx);
     if (!flag.enabled) return { handled: false };
     const text = String(ctx.message?.text || "").trim();
-    if (!text || text.startsWith("/start")) return { handled: false };
+    if (!text || text.startsWith("/")) return { handled: false };
     const st = userState(ctx.from.id);
     const student = await currentStudent(ctx);
 
@@ -626,7 +672,15 @@ export function createStudentBotHandlers({
     await ctx.reply(copied ? `Повторила записи: ${copied}.` : "Минулого тижня записів для повтору немає.");
   }
 
-  return { handleStart, handleText, handleContact, handleCallback, flagState };
+  return {
+    handleStart,
+    handleText,
+    handleContact,
+    handleCallback,
+    handleCrmTestWeek,
+    handleCrmTestReminder,
+    flagState,
+  };
 }
 
 export function registerCrmStudentBot(bot, deps) {
@@ -635,6 +689,16 @@ export function registerCrmStudentBot(bot, deps) {
 
   bot.start(async (ctx, next) => {
     const result = await handlers.handleStart(ctx);
+    if (!result.handled) return next();
+  });
+
+  bot.command("crm_test_week", async (ctx, next) => {
+    const result = await handlers.handleCrmTestWeek(ctx);
+    if (!result.handled) return next();
+  });
+
+  bot.command("crm_test_reminder", async (ctx, next) => {
+    const result = await handlers.handleCrmTestReminder(ctx);
     if (!result.handled) return next();
   });
 
