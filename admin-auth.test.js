@@ -191,6 +191,8 @@ describe("public static allowlist", () => {
       "/admin-auth.test.js",
       "/.env",
       "/.git/config",
+      "/.cursor/skills/bbm-project/SKILL.md",
+      "/.cursor/skills/SOURCES.md",
     ]) {
       assert.equal(isPublicStaticPath(p), false, p);
     }
@@ -211,6 +213,8 @@ describe("static file serving", () => {
       const serverJs = await fetch(`${base}/server.js`);
       const sql = await fetch(`${base}/supabase/add_students_table.sql`);
       const pkg = await fetch(`${base}/package.json`);
+      const cursorSkill = await fetch(`${base}/.cursor/skills/bbm-project/SKILL.md`);
+      const cursorSources = await fetch(`${base}/.cursor/skills/SOURCES.md`);
 
       assert.equal(home.status, 200);
       assert.equal(admin.status, 200);
@@ -221,6 +225,8 @@ describe("static file serving", () => {
       assert.equal(serverJs.status, 404);
       assert.equal(sql.status, 404);
       assert.equal(pkg.status, 404);
+      assert.equal(cursorSkill.status, 404);
+      assert.equal(cursorSources.status, 404);
 
       const homeText = await home.text();
       assert.match(homeText, /mozok\.tilo\.ruh/);

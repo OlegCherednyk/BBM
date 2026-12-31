@@ -32,6 +32,7 @@ export function isPublicStaticPath(urlPath) {
   if (normalized === "/" || normalized === "/index.html") return true;
 
   const parts = normalized.split("/").filter(Boolean);
+  /** ponytail: any dot segment stays private, including /.cursor skills and git metadata. */
   if (parts.some((part) => part.startsWith("."))) return false;
 
   if (parts.length === 1 && PUBLIC_ROOT_FILES.has(parts[0])) return true;

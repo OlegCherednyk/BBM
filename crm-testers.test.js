@@ -33,7 +33,13 @@ function createCtx({
       replies.push({ text: body, extra });
       return { message_id: replies.length };
     },
-    async answerCbQuery() {},
+    async editMessageText(body, extra) {
+      replies.push({ text: body, extra, edited: true });
+      return { message_id: 7 };
+    },
+    async answerCbQuery(text) {
+      ctx.toast = text;
+    },
     telegram: {
       sent: [],
       async sendMessage(chatId, body, extra) {

@@ -5,6 +5,7 @@ import {
   usesLegacySubscriptionRules,
 } from "./crm-rules.js";
 import { numericSetting } from "./crm-settings.js";
+import { escapeHtml, formatDateUk, paymentStubHtml } from "./crm-student-copy.js";
 
 function asIso(value) {
   if (!value) return new Date().toISOString();
@@ -80,7 +81,7 @@ export function describeSubscriptionForStudent({
   today,
 }) {
   if (!subscription) {
-    return "Активного абонемента зараз немає. Можна записатися разово або онлайн.";
+    return "💳 <b>Мій абонемент</b>\n\nАктивного абонемента зараз немає.\nМожна записатися разово або онлайн.";
   }
   const mapped = mapSubscriptionForRules(subscription);
   const related = (bookings || []).map((booking) => ({
@@ -97,12 +98,28 @@ export function describeSubscriptionForStudent({
     { ...started, validUntil: mapped.validUntil },
     today || new Date().toISOString().slice(0, 10),
   );
-  const title = planName || (mapped.isUnlimited ? "Безлімітний абонемент" : "Абонемент");
+  const title = escapeHtml(planName || (mapped.isUnlimited ? "Безлімітний абонемент" : "Абонемент"));
+  const until = formatDateUk(endsOn) || escapeHtml(endsOn);
+  const expiredNote = expired ? "\nУже завершився" : "";
   if (mapped.isUnlimited || remaining == null) {
-    return `${title}\nБезліміт\nДіє до: ${endsOn}${expired ? " (уже завершився)" : ""}`;
+    return [
+      "💳 <b>Мій абонемент</b>",
+      "",
+      `<b>${title}</b>`,
+      "Безліміт",
+      `Діє до: ${until}${expiredNote}`,
+    ].join("\n");
   }
   const total = mapped.visitsCount ?? "?";
-  return `${title}\nЗалишок: ${remaining} з ${total}\nПочаток: ${mapped.startsOn || "з першої відвіданої практики"}\nДіє до: ${endsOn}${expired ? " (уже завершився)" : ""}`;
+  const starts = mapped.startsOn ? formatDateUk(mapped.startsOn) : "з першої відвіданої практики";
+  return [
+    "💳 <b>Мій абонемент</b>",
+    "",
+    `<b>${title}</b>`,
+    `Залишок: <b>${remaining} з ${total}</b>`,
+    `Початок: ${starts}`,
+    `Діє до: ${until}${expiredNote}`,
+  ].join("\n");
 }
 
 async function loadBookingRow(supabase, bookingId) {
@@ -165,7 +182,7 @@ export async function cancelPracticeBooking({
 }
 
 export function paymentStubText() {
-  return "Оплата скоро. Поки що можна оплатити в студії — педагогиня позначить оплату пізніше.";
+  return paymentStubHtml();
 }
 
 export function onlineWeightFromSettings(settings) {

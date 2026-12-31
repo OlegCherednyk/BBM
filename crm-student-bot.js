@@ -28,61 +28,46 @@ import {
   registerOrLinkStudent,
   savePreferences,
 } from "./crm-student-store.js";
+import {
+  MENU_BUTTONS,
+  askBankHtml,
+  askPhoneHtml,
+  bankKeyboard,
+  banksLabelFromPrefs,
+  bookingConfirmHtml,
+  cancelDoneHtml,
+  cancelLateHtml,
+  contactKeyboard,
+  directionsHtml,
+  directionsKeyboard,
+  escapeHtml,
+  formatMyWeekHtml,
+  formatOfferHtml,
+  formatPickHtml,
+  formatScheduleHtml,
+  formatWeeklyPromptHtml,
+  greetingHtmlWithSite,
+  htmlOptions,
+  isMenuLabel,
+  mainMenuKeyboard,
+  myWeekKeyboard,
+  pricesHtml,
+  resolveMenuAction,
+  scheduleKeyboard,
+  sessionBankKey,
+  settingsHtml,
+  settingsKeyboard,
+  thanksNameHtml,
+  weeklyChoiceHtml,
+  weeklyChoiceKeyboard,
+  weeklyPromptKeyboard,
+  welcomeBackHtml,
+} from "./crm-student-copy.js";
 
-export const MENU_BUTTONS = [
-  "Мій тиждень",
-  "Розклад",
-  "Мій абонемент",
-  "Оплатити",
-  "Налаштування",
-  "Написати педагогиням",
-];
-
-const DAY_SHORT = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-
-export function mainMenuKeyboard() {
-  return {
-    keyboard: [
-      [{ text: MENU_BUTTONS[0] }, { text: MENU_BUTTONS[1] }],
-      [{ text: MENU_BUTTONS[2] }, { text: MENU_BUTTONS[3] }],
-      [{ text: MENU_BUTTONS[4] }, { text: MENU_BUTTONS[5] }],
-    ],
-    resize_keyboard: true,
-  };
-}
-
-function contactKeyboard() {
-  return {
-    keyboard: [[{ text: "Поділитися контактом", request_contact: true }]],
-    resize_keyboard: true,
-    one_time_keyboard: true,
-  };
-}
+export { MENU_BUTTONS, mainMenuKeyboard };
 
 function isPrivate(ctx) {
   return ctx.chat?.type === "private";
-}
-
-function formatSessionLine(session) {
-  const starts = DateTime.fromISO(session.starts_at, { zone: "utc" }).setZone(KYIV_TZ);
-  const day = DAY_SHORT[starts.weekday % 7];
-  const time = starts.toFormat("HH:mm");
-  const name = session.lessonType?.name || "Практика";
-  const bank = session.slot?.river_bank === "left" || /лів/i.test(session.place?.river_bank || "")
-    ? "лівий"
-    : "правий";
-  return `${day} ${starts.toFormat("dd.LL")} ${time} · ${name} · ${bank} · вільно ${session.free}/${session.capacity}`;
-}
-
-function sessionButtons(sessions) {
-  return {
-    inline_keyboard: sessions.slice(0, 20).map((session) => [
-      {
-        text: formatSessionLine(session),
-        callback_data: `crm:book:${session.id}`,
-      },
-    ]),
-  };
 }
 
 export function createStudentBotHandlers({
@@ -122,7 +107,7 @@ export function createStudentBotHandlers({
     if (!(await requireTester(ctx))) return { handled: false };
     const student = await currentStudent(ctx);
     if (!isRegisteredStudent(student)) {
-      await ctx.reply("Спочатку натисни /start і поділися контактом.");
+      await replyHtml(ctx, "Спочатку натисни /start і поділися контактом.");
       return { handled: true };
     }
     await sendWeeklyPrompts({
@@ -155,8 +140,31 @@ export function createStudentBotHandlers({
     return findStudentByTelegram(supabase, ctx.from.id);
   }
 
+  async function replyHtml(ctx, text, extra = {}) {
+    await ctx.reply(text, htmlOptions(extra));
+  }
+
+  async function editOrReply(ctx, text, extra = {}) {
+    const payload = htmlOptions(extra);
+    if (ctx.callbackQuery?.message && typeof ctx.editMessageText === "function") {
+      try {
+        await ctx.editMessageText(text, payload);
+        return;
+      } catch {
+        // Telegram rejects identical edits; fall through to a new message.
+      }
+    }
+    await ctx.reply(text, payload);
+  }
+
+  async function toast(ctx, text) {
+    if (typeof ctx.answerCbQuery === "function") {
+      await ctx.answerCbQuery(text);
+    }
+  }
+
   async function showMenu(ctx, text) {
-    await ctx.reply(text, { reply_markup: mainMenuKeyboard() });
+    await replyHtml(ctx, text, { reply_markup: mainMenuKeyboard() });
   }
 
   async function upcoming(settings) {
@@ -165,6 +173,20 @@ export function createStudentBotHandlers({
       now: now(),
       days: 14,
       onlineWeight: onlineWeightFromSettings(settings),
+    });
+  }
+
+  async function filteredWeeklySessions(student, settings) {
+    const sessions = await upcoming(settings);
+    const prefs = student?.id ? await loadPreferences(supabase, student.id) : { banks: [], direction_ids: [] };
+    const banks = prefs.banks?.length ? prefs.banks : ["right", "left"];
+    const directions = prefs.direction_ids || [];
+    return sessions.filter((session) => {
+      if (!banks.includes(sessionBankKey(session))) return false;
+      if (directions.length && session.lesson_type_id && !directions.includes(session.lesson_type_id)) {
+        return false;
+      }
+      return true;
     });
   }
 
@@ -178,21 +200,14 @@ export function createStudentBotHandlers({
     const student = await currentStudent(ctx);
     if (isRegisteredStudent(student)) {
       await markBotStarted(supabase, student, payload.source);
-      await showMenu(ctx, `З поверненням, ${student.display_name}. Обери дію в меню.`);
+      await showMenu(ctx, welcomeBackHtml(student.display_name));
       if (payload.sessionId) {
         await offerSession(ctx, payload.sessionId, flag.settings);
       }
       return { handled: true };
     }
     st.step = "name";
-    await ctx.reply(
-      [
-        "Привіт, це бот мозок.тіло.рух від Віки й Даринки.",
-        "Напиши, будь ласка, як тебе звати.",
-        "",
-        `Продовжуючи, ти погоджуєшся з політикою конфіденційності: ${siteUrl}/privacy`,
-      ].join("\n"),
-    );
+    await replyHtml(ctx, greetingHtmlWithSite(siteUrl));
     return { handled: true };
   }
 
@@ -200,10 +215,10 @@ export function createStudentBotHandlers({
     const sessions = await upcoming(settings);
     const session = sessions.find((row) => row.id === sessionId);
     if (!session) {
-      await ctx.reply("Цієї практики вже немає в найближчому розкладі.");
+      await replyHtml(ctx, "Цієї практики вже немає в найближчому розкладі.");
       return;
     }
-    await ctx.reply(`Записатися на:\n${formatSessionLine(session)}`, {
+    await replyHtml(ctx, formatOfferHtml(session), {
       reply_markup: {
         inline_keyboard: [[{ text: "Записатися", callback_data: `crm:book:${session.id}` }]],
       },
@@ -216,7 +231,7 @@ export function createStudentBotHandlers({
     const contact = ctx.message?.contact;
     if (!contact) return { handled: false };
     if (contact.user_id && Number(contact.user_id) !== Number(ctx.from.id)) {
-      await ctx.reply("Надішли, будь ласка, свій контакт кнопкою нижче.");
+      await replyHtml(ctx, "Надішли, будь ласка, свій контакт кнопкою нижче.");
       return { handled: true };
     }
     const st = userState(ctx.from.id);
@@ -234,56 +249,33 @@ export function createStudentBotHandlers({
     });
     st.step = "bank";
     st.studentId = student.id;
-    await ctx.reply("На якому березі тобі зручніше займатися?", {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: "Правий", callback_data: "crm:bank:right" },
-            { text: "Лівий", callback_data: "crm:bank:left" },
-            { text: "Обидва", callback_data: "crm:bank:both" },
-          ],
-        ],
-      },
-    });
-    await showMenu(ctx, `Дякую, ${student.display_name}. Можна одразу користуватися меню.`);
+    await replyHtml(ctx, askBankHtml(), { reply_markup: bankKeyboard() });
+    await showMenu(ctx, thanksNameHtml(student.display_name));
     if (st.sessionId) await offerSession(ctx, st.sessionId, flag.settings);
     return { handled: true };
   }
 
-  async function showDirections(ctx, student) {
+  async function showDirections(ctx, student, { edit = false } = {}) {
     const typesRes = await supabase.from("lesson_types").select("*");
     const prefs = student?.id ? await loadPreferences(supabase, student.id) : { direction_ids: [] };
     const selected = new Set(prefs.direction_ids || []);
     const types = typesRes.data || [];
     if (!types.length) return;
-    await ctx.reply("Познач напрями, про які хочеш отримувати сповіщення. Порожній список = усі напрями.", {
-      reply_markup: {
-        inline_keyboard: [
-          ...types.map((row) => [
-            {
-              text: `${selected.has(row.id) ? "✓ " : ""}${row.name}`,
-              callback_data: `crm:dir:${row.id}`,
-            },
-          ]),
-          [{ text: "Готово", callback_data: "crm:dir:done" }],
-        ],
-      },
+    const send = edit ? editOrReply : replyHtml;
+    await send(ctx, directionsHtml(), {
+      reply_markup: directionsKeyboard(types, [...selected]),
     });
   }
 
-  async function showSchedule(ctx, settings) {
+  async function showSchedule(ctx, settings, { page = 0, edit = false } = {}) {
     const sessions = await upcoming(settings);
-    if (!sessions.length) {
-      await ctx.reply("Найближчих практик у розкладі поки немає.");
-      return;
-    }
-    const lines = sessions.map((session) => formatSessionLine(session));
-    await ctx.reply(["Розклад на найближчі дні:", ...lines].join("\n"), {
-      reply_markup: sessionButtons(sessions),
+    const send = edit ? editOrReply : replyHtml;
+    await send(ctx, formatScheduleHtml(sessions, { page }), {
+      reply_markup: sessions.length ? scheduleKeyboard(sessions, { page }) : undefined,
     });
   }
 
-  async function showMyWeek(ctx, student) {
+  async function loadMyWeek(student) {
     const { data: bookings } = await supabase
       .from("bookings")
       .select("*")
@@ -291,23 +283,16 @@ export function createStudentBotHandlers({
       .eq("status", "booked");
     const sessions = await listUpcomingSessions({ supabase, now: now(), days: 14 });
     const byId = new Map(sessions.map((row) => [row.id, row]));
-    const mine = (bookings || [])
+    return (bookings || [])
       .map((booking) => ({ booking, session: byId.get(booking.session_id) }))
       .filter((row) => row.session);
-    if (!mine.length) {
-      await ctx.reply("На найближчі практики ти ще не записана. Відкрий «Розклад».");
-      return;
-    }
-    const lines = mine.map(
-      ({ booking, session }) =>
-        `${formatSessionLine(session)}\nформат: ${booking.format}, оплата: ${booking.payment_status || "unpaid"}`,
-    );
-    await ctx.reply(["Твої записи:", ...lines].join("\n\n"), {
-      reply_markup: {
-        inline_keyboard: mine.map(({ session }) => [
-          { text: `Скасувати ${formatSessionLine(session)}`, callback_data: `crm:cancel:${session.id}` },
-        ]),
-      },
+  }
+
+  async function showMyWeek(ctx, student, { page = 0, edit = false } = {}) {
+    const mine = await loadMyWeek(student);
+    const send = edit ? editOrReply : replyHtml;
+    await send(ctx, formatMyWeekHtml(mine, { page }), {
+      reply_markup: mine.length ? myWeekKeyboard(mine, { page }) : undefined,
     });
   }
 
@@ -324,62 +309,45 @@ export function createStudentBotHandlers({
       planName = plan.data?.name || null;
     }
     const today = DateTime.fromJSDate(now(), { zone: KYIV_TZ }).toISODate();
-    await ctx.reply(
-      describeSubscriptionForStudent({
-        subscription,
-        planName,
-        bookings: bookings || [],
-        today,
-      }),
-    );
+    const text = describeSubscriptionForStudent({
+      subscription,
+      planName,
+      bookings: bookings || [],
+      today,
+    });
+    await replyHtml(ctx, text);
   }
 
   async function showPrices(ctx) {
-    await ctx.reply(
-      [
-        "Ціни:",
-        "разова 1 год — 550 грн",
-        "сучасний танець — 650 грн",
-        "онлайн — 300 грн",
-        "абонемент 4 — 2000 грн",
-        "абонемент 8 — 3600 грн",
-        "абонемент 12 — 4800 грн",
-        "безліміт — 6000 грн",
-        "",
-        paymentStubText(),
-      ].join("\n"),
+    await replyHtml(ctx, pricesHtml());
+  }
+
+  async function showSettings(ctx, student, settings, { edit = false } = {}) {
+    const prefs = await loadPreferences(supabase, student.id);
+    const weeklyOn = prefs.weekly_request !== false;
+    const send = edit ? editOrReply : replyHtml;
+    await send(
+      ctx,
+      settingsHtml({
+        banksLabel: banksLabelFromPrefs(prefs.banks),
+        weeklyOn,
+        inviteRight: textSetting(settings, "chat_invite_right", "посилання з’явиться пізніше"),
+        inviteLeft: textSetting(settings, "chat_invite_left", "посилання з’явиться пізніше"),
+      }),
+      {
+        reply_markup: settingsKeyboard({
+          banks: prefs.banks || [],
+          weeklyOn,
+        }),
+      },
     );
   }
 
-  async function showSettings(ctx, student, settings) {
-    const prefs = await loadPreferences(supabase, student.id);
-    const banks = (prefs.banks || []).join(", ") || "обидва";
-    await ctx.reply(
-      [
-        "Налаштування",
-        `Берег: ${banks}`,
-        `Щотижневий запит: ${prefs.weekly_request === false ? "вимкнено" : "увімкнено"}`,
-        `Чат правого берега: ${textSetting(settings, "chat_invite_right", "посилання з’явиться пізніше")}`,
-        `Чат лівого берега: ${textSetting(settings, "chat_invite_left", "посилання з’явиться пізніше")}`,
-      ].join("\n"),
-      {
-        reply_markup: {
-          inline_keyboard: [
-            [
-              { text: "Правий", callback_data: "crm:bank:right" },
-              { text: "Лівий", callback_data: "crm:bank:left" },
-              { text: "Обидва", callback_data: "crm:bank:both" },
-            ],
-            [
-              {
-                text: prefs.weekly_request === false ? "Увімкнути запит у неділю" : "Вимкнути запит у неділю",
-                callback_data: "crm:weekly:toggle",
-              },
-            ],
-          ],
-        },
-      },
-    );
+  async function showWeeklyList(ctx, student, settings, { page = 0, kind = "weekly_request" } = {}) {
+    const mine = await filteredWeeklySessions(student, settings);
+    await editOrReply(ctx, formatWeeklyPromptHtml(mine, { kind, page }), {
+      reply_markup: weeklyPromptKeyboard(mine, { page }),
+    });
   }
 
   async function handleText(ctx) {
@@ -390,63 +358,43 @@ export function createStudentBotHandlers({
     const st = userState(ctx.from.id);
     const student = await currentStudent(ctx);
 
-    if (st.step === "name" || (!isRegisteredStudent(student) && !MENU_BUTTONS.includes(text))) {
+    if (st.step === "name" || (!isRegisteredStudent(student) && !isMenuLabel(text))) {
       if (!isRegisteredStudent(student) && st.step !== "contact") {
         st.name = text.slice(0, 80);
         st.step = "contact";
-        await ctx.reply("Поділися номером телефону кнопкою нижче.", {
-          reply_markup: contactKeyboard(),
-        });
+        await replyHtml(ctx, askPhoneHtml(), { reply_markup: contactKeyboard() });
         return { handled: true };
       }
     }
 
     if (!isRegisteredStudent(student)) {
-      await ctx.reply("Спочатку натисни /start і поділися контактом.");
+      await replyHtml(ctx, "Спочатку натисни /start і поділися контактом.");
       return { handled: true };
     }
 
-    if (st.step === "teacher_message") {
-      st.step = null;
-      const teachers = await supabase.from("teachers").select("id, name, chat_id");
-      const targets = (teachers.data || []).filter((row) => row.chat_id);
-      if (!targets.length) {
-        await ctx.reply("Зараз не можу передати повідомлення педагогиням. Спробуй пізніше.");
-        return { handled: true };
-      }
-      for (const teacher of targets) {
-        await ctx.telegram.sendMessage(
-          teacher.chat_id,
-          `Повідомлення від ${student.display_name} (${student.phone}):\n${text}`,
-        );
-      }
-      await showMenu(ctx, "Передала педагогиням.");
-      return { handled: true };
-    }
-
-    if (text === "Розклад") {
+    const action = resolveMenuAction(text);
+    if (action === "schedule") {
       await showSchedule(ctx, flag.settings);
       return { handled: true };
     }
-    if (text === "Мій тиждень") {
+    if (action === "week") {
       await showMyWeek(ctx, student);
       return { handled: true };
     }
-    if (text === "Мій абонемент") {
+    if (action === "subscription") {
       await showSubscription(ctx, student);
       return { handled: true };
     }
-    if (text === "Оплатити") {
+    if (action === "pay") {
       await showPrices(ctx);
       return { handled: true };
     }
-    if (text === "Налаштування") {
+    if (action === "settings") {
       await showSettings(ctx, student, flag.settings);
       return { handled: true };
     }
-    if (text === "Написати педагогиням") {
-      st.step = "teacher_message";
-      await ctx.reply("Напиши повідомлення — я перешлю його Вікі й Даринці.");
+    if (action === "removed_teachers") {
+      await showMenu(ctx, "Цю кнопку прибрано з меню. Обери дію нижче.");
       return { handled: true };
     }
 
@@ -454,7 +402,7 @@ export function createStudentBotHandlers({
     return { handled: true };
   }
 
-  async function pickFormat(ctx, session, student, settings) {
+  async function pickFormat(ctx, session, student) {
     const subscription = await loadActiveSubscription(supabase, student.id);
     const { data: bookings } = await supabase.from("bookings").select("*").eq("student_id", student.id);
     const info = remainingForSubscription(subscription, bookings || []);
@@ -466,7 +414,7 @@ export function createStudentBotHandlers({
     if (session.lessonType?.online_allowed) {
       buttons.push([{ text: "Онлайн", callback_data: `crm:fmt:${session.id}:online` }]);
     }
-    await ctx.reply(`Формат для ${formatSessionLine(session)}`, {
+    await editOrReply(ctx, formatPickHtml(session), {
       reply_markup: { inline_keyboard: buttons },
     });
   }
@@ -489,14 +437,14 @@ export function createStudentBotHandlers({
           : result.reason === "already_booked"
             ? "Ти вже записана на цю практику."
             : "Не вдалося записатися.";
-      await ctx.reply(message);
-      return;
+      await editOrReply(ctx, `❌ ${escapeHtml(message)}`);
+      return { ok: false, message };
     }
-    const extra =
-      format === "subscription"
-        ? "Запис з абонемента збережено."
-        : paymentStubText();
-    await ctx.reply(`Готово. ${extra}`);
+    const sessions = await upcoming(settings);
+    const session = sessions.find((row) => row.id === sessionId) || { starts_at: now().toISOString() };
+    const extra = format === "subscription" ? "Запис з абонемента збережено." : paymentStubText();
+    await editOrReply(ctx, bookingConfirmHtml({ session, format, extra }));
+    return { ok: true };
   }
 
   async function handleCallback(ctx) {
@@ -504,10 +452,33 @@ export function createStudentBotHandlers({
     if (!flag.enabled) return { handled: false };
     const data = String(ctx.callbackQuery?.data || "");
     if (!data.startsWith("crm:")) return { handled: false };
-    await ctx.answerCbQuery();
     const student = await currentStudent(ctx);
     if (!isRegisteredStudent(student) && !data.startsWith("crm:bank:")) {
-      await ctx.reply("Спочатку заверши реєстрацію через /start.");
+      await toast(ctx, "Спочатку реєстрація");
+      await replyHtml(ctx, "Спочатку заверши реєстрацію через /start.");
+      return { handled: true };
+    }
+
+    if (data === "crm:noop") {
+      await toast(ctx);
+      return { handled: true };
+    }
+
+    if (data.startsWith("crm:spage:")) {
+      await toast(ctx);
+      await showSchedule(ctx, flag.settings, { page: Number(data.slice("crm:spage:".length)), edit: true });
+      return { handled: true };
+    }
+
+    if (data.startsWith("crm:wepage:")) {
+      await toast(ctx);
+      await showMyWeek(ctx, student, { page: Number(data.slice("crm:wepage:".length)), edit: true });
+      return { handled: true };
+    }
+
+    if (data.startsWith("crm:wpage:")) {
+      await toast(ctx);
+      await showWeeklyList(ctx, student, flag.settings, { page: Number(data.slice("crm:wpage:".length)) });
       return { handled: true };
     }
 
@@ -523,7 +494,13 @@ export function createStudentBotHandlers({
             : [textSetting(flag.settings, "chat_invite_right"), textSetting(flag.settings, "chat_invite_left")]
                 .filter(Boolean)
                 .join("\n");
-      await ctx.reply(invite ? `Чат берега:\n${invite}` : "Берег збережено.");
+      await toast(ctx, "Берег збережено");
+      await editOrReply(
+        ctx,
+        invite
+          ? `📍 <b>Берег збережено</b>\n\nЧат берега:\n${escapeHtml(invite)}`
+          : "📍 <b>Берег збережено</b>",
+      );
       await showDirections(ctx, student);
       return { handled: true };
     }
@@ -532,21 +509,24 @@ export function createStudentBotHandlers({
       const prefs = await loadPreferences(supabase, student.id);
       const current = new Set(prefs.direction_ids || []);
       if (data === "crm:dir:done") {
-        await ctx.reply("Напрями для сповіщень збережено.");
+        await toast(ctx, "Збережено");
+        await editOrReply(ctx, "✅ <b>Напрями збережено</b>");
         return { handled: true };
       }
       const directionId = data.slice("crm:dir:".length);
       if (current.has(directionId)) current.delete(directionId);
       else current.add(directionId);
       await savePreferences(supabase, student.id, { direction_ids: [...current] });
-      await showDirections(ctx, student);
+      await toast(ctx, "Оновлено");
+      await showDirections(ctx, student, { edit: true });
       return { handled: true };
     }
 
     if (data === "crm:weekly:toggle") {
       const prefs = await loadPreferences(supabase, student.id);
       await savePreferences(supabase, student.id, { weekly_request: prefs.weekly_request === false });
-      await ctx.reply("Налаштування збережено.");
+      await toast(ctx, "Збережено");
+      await showSettings(ctx, student, flag.settings, { edit: true });
       return { handled: true };
     }
 
@@ -555,16 +535,35 @@ export function createStudentBotHandlers({
       const sessions = await upcoming(flag.settings);
       const session = sessions.find((row) => row.id === sessionId);
       if (!session) {
-        await ctx.reply("Цю практику вже не можна обрати.");
+        await toast(ctx, "Недоступно");
+        await editOrReply(ctx, "Цю практику вже не можна обрати.");
         return { handled: true };
       }
-      await pickFormat(ctx, session, student, flag.settings);
+      await toast(ctx);
+      await pickFormat(ctx, session, student);
+      return { handled: true };
+    }
+
+    if (data.startsWith("crm:wpick:")) {
+      const sessionId = data.slice("crm:wpick:".length);
+      const sessions = await upcoming(flag.settings);
+      const session = sessions.find((row) => row.id === sessionId);
+      if (!session) {
+        await toast(ctx, "Недоступно");
+        await editOrReply(ctx, "Цю практику вже не можна обрати.");
+        return { handled: true };
+      }
+      await toast(ctx);
+      await editOrReply(ctx, weeklyChoiceHtml(session), {
+        reply_markup: weeklyChoiceKeyboard(session),
+      });
       return { handled: true };
     }
 
     const formatMatch = data.match(/^crm:fmt:([^:]+):(subscription|single|online)$/);
     if (formatMatch) {
-      await completeBooking(ctx, student, formatMatch[1], formatMatch[2], flag.settings);
+      const result = await completeBooking(ctx, student, formatMatch[1], formatMatch[2], flag.settings);
+      await toast(ctx, result.ok ? "Записано" : "Не вийшло");
       return { handled: true };
     }
 
@@ -578,7 +577,14 @@ export function createStudentBotHandlers({
         confirmLate: true,
         cancelHours: cancelHoursFromSettings(flag.settings),
       });
-      await ctx.reply(result.ok ? "Запис скасовано. Практика списалася, бо до початку менше доби." : "Не вдалося скасувати.");
+      await toast(ctx, result.ok ? "Скасовано" : "Не вийшло");
+      await editOrReply(ctx, result.ok ? cancelDoneHtml({ burned: true }) : "Не вдалося скасувати.");
+      return { handled: true };
+    }
+
+    if (data.startsWith("crm:cancelno:")) {
+      await toast(ctx, "Залишила запис");
+      await showMyWeek(ctx, student, { edit: true });
       return { handled: true };
     }
 
@@ -593,14 +599,21 @@ export function createStudentBotHandlers({
         cancelHours: cancelHoursFromSettings(flag.settings),
       });
       if (result.reason === "late_needs_confirm") {
-        await ctx.reply("До практики менше доби, вона спишеться. Підтвердити скасування?", {
+        const sessions = await listUpcomingSessions({ supabase, now: now(), days: 14 });
+        const session = sessions.find((row) => row.id === sessionId);
+        await toast(ctx, "Потрібне підтвердження");
+        await editOrReply(ctx, cancelLateHtml(session), {
           reply_markup: {
-            inline_keyboard: [[{ text: "Так, скасувати", callback_data: `crm:cancelok:${sessionId}` }]],
+            inline_keyboard: [
+              [{ text: "Так, скасувати", callback_data: `crm:cancelok:${sessionId}` }],
+              [{ text: "Залишити запис", callback_data: `crm:cancelno:${sessionId}` }],
+            ],
           },
         });
         return { handled: true };
       }
-      await ctx.reply(result.ok ? "Запис скасовано без списання." : "Не вдалося скасувати.");
+      await toast(ctx, result.ok ? "Скасовано" : "Не вийшло");
+      await editOrReply(ctx, result.ok ? cancelDoneHtml({ burned: false }) : "Не вдалося скасувати.");
       return { handled: true };
     }
 
@@ -608,17 +621,20 @@ export function createStudentBotHandlers({
     if (weekMatch) {
       const [, sessionId, action] = weekMatch;
       if (action === "skip") {
-        await ctx.reply("Добре, цього разу пропускаємо.");
+        await toast(ctx, "Пропускаємо");
+        await editOrReply(ctx, "Добре, цього разу пропускаємо.");
         return { handled: true };
       }
       if (action === "other") {
         const sessions = await upcoming(flag.settings);
         const session = sessions.find((row) => row.id === sessionId);
+        await toast(ctx);
         if (session) await pickFormat(ctx, session, student, flag.settings);
         return { handled: true };
       }
       if (action === "online") {
-        await completeBooking(ctx, student, sessionId, "online", flag.settings);
+        const result = await completeBooking(ctx, student, sessionId, "online", flag.settings);
+        await toast(ctx, result.ok ? "Записано" : "Не вийшло");
         return { handled: true };
       }
       const subscription = await loadActiveSubscription(supabase, student.id);
@@ -634,7 +650,8 @@ export function createStudentBotHandlers({
             }
           : null,
       });
-      await completeBooking(ctx, student, sessionId, format, flag.settings);
+      const result = await completeBooking(ctx, student, sessionId, format, flag.settings);
+      await toast(ctx, result.ok ? "Записано" : "Не вийшло");
       return { handled: true };
     }
 
@@ -643,6 +660,7 @@ export function createStudentBotHandlers({
       return { handled: true };
     }
 
+    await toast(ctx);
     return { handled: true };
   }
 
@@ -673,7 +691,13 @@ export function createStudentBotHandlers({
       });
       if (result.ok) copied += 1;
     }
-    await ctx.reply(copied ? `Повторила записи: ${copied}.` : "Минулого тижня записів для повтору немає.");
+    await toast(ctx, copied ? "Повторила записи" : "Немає записів");
+    await editOrReply(
+      ctx,
+      copied
+        ? `✅ <b>Повторила записи: ${copied}</b>`
+        : "Минулого тижня записів для повтору немає.",
+    );
   }
 
   return {
