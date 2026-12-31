@@ -72,6 +72,16 @@ function seedCatalog(db, { flagOn = false, testers = ["111"] } = {}) {
     online_allowed: true,
     intensity: 1,
   });
+  db.tables.prices = db.tables.prices || [];
+  db.tables.prices.push(
+    { price_kind: "single", visits_count: 1, amount_uah: 550, lesson_types: { slug: "training" } },
+    { price_kind: "single", visits_count: 1, amount_uah: 650, lesson_types: { slug: "contemporary" } },
+    { price_kind: "online", visits_count: 1, amount_uah: 300, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: 4, amount_uah: 2000, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: 8, amount_uah: 3600, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: 12, amount_uah: 4800, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: null, amount_uah: 6000, lesson_types: { slug: "training" } },
+  );
   db.tables.crm_schedule_slots.push({
     id: "slot-mon-flow",
     river_bank: "right",
@@ -181,7 +191,9 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /Правила/);
     assert.match(js, /Приватність/);
     assert.match(js, /data-icon="pass"/);
-    assert.match(js, /data-icon="wallet"/);
+    assert.match(js, /data-icon="prices"/);
+    assert.match(js, /Ціни/);
+    assert.doesNotMatch(js, /data-go="payment"/);
     assert.match(js, /Складність \$\{/);
     assert.match(js, /intensityDots/);
     assert.match(js, /intensity--\$\{/);
@@ -199,7 +211,8 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /Поки тихо/);
     assert.match(css, /--tabs-pad/);
     assert.match(html, /data-icon="pass"/);
-    assert.match(html, /data-icon="wallet"/);
+    assert.match(html, /data-icon="prices"/);
+    assert.match(html, /ціни/);
     assert.doesNotMatch(css, /data-theme="dark"|prefers-color-scheme/);
     assert.match(css, /#fff1ea/i);
     assert.match(css, /#351d13/i);
@@ -484,7 +497,9 @@ describe("CRM Mini App registration and student data", () => {
 
         const pay = await api(base, "/api/app/payment", { initData: initDataFor(olena) });
         assert.equal(pay.status, 200);
-        assert.match(pay.json.message, /Оплата скоро/);
+        assert.equal(pay.json.packages.find((row) => row.id === "abon4")?.perPractice, 500);
+        assert.equal(pay.json.packages.find((row) => row.id === "abon12")?.discountPct, 27);
+        assert.match(pay.json.note, /студії/);
 
         const home = await api(base, "/api/app/home", { initData: initDataFor(olena) });
         assert.equal(home.status, 200);

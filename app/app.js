@@ -5,8 +5,10 @@ function inTelegram() {
 const params = new URLSearchParams(location.search);
 const demo = params.get("demo") === "1";
 const requestedScreen = params.get("screen") || "home";
-const startScreen = ["home", "week", "schedule", "subscription", "payment", "rules", "privacy"].includes(requestedScreen)
-  ? requestedScreen
+const startScreen = ["home", "week", "schedule", "subscription", "prices", "payment", "rules", "privacy"].includes(requestedScreen)
+  ? requestedScreen === "payment"
+    ? "prices"
+    : requestedScreen
   : "home";
 const demoRegistered = params.get("registered") !== "0";
 
@@ -17,7 +19,7 @@ const state = {
   week: null,
   schedule: null,
   subscription: null,
-  payment: null,
+  prices: null,
   bank: "all",
   direction: "all",
   selectedDay: "",
@@ -33,7 +35,7 @@ const titles = {
   week: "мої практики",
   schedule: "розклад",
   subscription: "абонемент",
-  payment: "оплата",
+  prices: "ціни",
   register: "реєстрація",
   rules: "правила",
   privacy: "приватність",
@@ -325,7 +327,7 @@ function render() {
   if (state.screen === "week") root.innerHTML = renderWeek();
   if (state.screen === "schedule") root.innerHTML = renderSchedule();
   if (state.screen === "subscription") root.innerHTML = renderSubscription();
-  if (state.screen === "payment") root.innerHTML = renderPayment();
+  if (state.screen === "prices") root.innerHTML = renderPrices();
   if (state.screen === "rules") root.innerHTML = renderLegal("rules");
   if (state.screen === "privacy") root.innerHTML = renderLegal("privacy");
   bindScreen();
@@ -352,9 +354,9 @@ function renderHome() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
             <span>Розклад</span>
           </button>
-          <button class="tile" data-go="payment" type="button">
-            <svg data-icon="wallet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H15"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M16 13h5v3h-5a1.5 1.5 0 0 1 0-3z"/><path d="M8 12.2h3.4M8 14.4h3.4M9.7 11.2v4.4"/></svg>
-            <span>Оплата</span>
+          <button class="tile" data-go="prices" type="button">
+            <svg data-icon="prices" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H14l6 6v6.5A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="10" r="1.2"/><path d="M12.5 14.5h4"/></svg>
+            <span>Ціни</span>
           </button>
         </div>
         <button class="book-pill" data-go="schedule" type="button">Записатися на практику</button>
@@ -513,10 +515,59 @@ function renderSubscription() {
   </section>`;
 }
 
-function renderPayment() {
-  const prices = state.payment?.prices || [];
-  return `<section class="quote"><h2>Оплата</h2><p class="body">Онлайн-оплата ще готується. Поки що можна оплатити в студії.</p></section>
-    <section>${prices.map((row) => `<div class="price-row"><span>${row.label}</span><strong>${row.amount}</strong></div>`).join("")}</section>`;
+function formatUah(amount) {
+  return `${Number(amount).toLocaleString("uk-UA")} грн`;
+}
+
+function renderPrices() {
+  const catalog = state.prices || {};
+  const singles = catalog.singles || [];
+  const packages = catalog.packages || [];
+  return `
+    <section class="price-card">
+      <p class="price-card__eyebrow">Вартість</p>
+      <h2>Разові практики</h2>
+      <p class="meta">Оплата за одне заняття.</p>
+      <ul class="price-tiers">
+        ${singles
+          .map(
+            (row) => `<li class="price-tier">
+              <div>
+                <p class="price-tier__label">${row.title}</p>
+                <p class="price-tier__included">${row.included}</p>
+              </div>
+              <strong>${formatUah(row.amount)}</strong>
+            </li>`,
+          )
+          .join("")}
+      </ul>
+    </section>
+    <section class="price-card">
+      <h2>Абонементи</h2>
+      <p class="meta">На всі напрями, ${catalog.validityDays || 28} днів від першого візиту.</p>
+      <ul class="price-tiers">
+        ${packages
+          .map((row) => {
+            const per = row.perPractice != null ? `${formatUah(row.perPractice)} за практику` : "Без обмеження візитів";
+            const discount = row.discountPct != null ? `−${row.discountPct}% від разової` : "";
+            const saving = row.savingVsPrevious ? `Економія ${formatUah(row.savingVsPrevious)} проти попереднього пакета.` : "";
+            return `<li class="price-tier${row.bestValue ? " is-best" : ""}">
+              <div>
+                <p class="price-tier__label">${row.title}</p>
+                ${row.bestValue ? `<p class="price-badge">Найвигідніше</p>` : ""}
+                <p class="price-tier__meta">${per}${discount ? ` · ${discount}` : ""}</p>
+                ${saving ? `<p class="price-tier__save">${saving}</p>` : ""}
+                <p class="price-tier__included">${row.included}</p>
+              </div>
+              <strong>${formatUah(row.amount)}</strong>
+            </li>`;
+          })
+          .join("")}
+      </ul>
+      ${catalog.directionsNote ? `<p class="body">${catalog.directionsNote}</p>` : ""}
+      ${catalog.contemporaryNote ? `<p class="body">${catalog.contemporaryNote}</p>` : ""}
+    </section>
+    <p class="meta">${catalog.note || "Оплата поки що в студії."}</p>`;
 }
 
 function renderLegal(kind) {
@@ -744,9 +795,9 @@ async function go(screen) {
       const res = await api("/api/app/subscription");
       if (res.status === 200) state.subscription = res.json;
     }
-    if (screen === "payment") {
+    if (screen === "prices") {
       const res = await api("/api/app/payment");
-      if (res.status === 200) state.payment = res.json;
+      if (res.status === 200) state.prices = res.json;
     }
   } catch {
     if (seq === navSeq) state.error = "Не вдалося завантажити. Спробуй ще раз.";
