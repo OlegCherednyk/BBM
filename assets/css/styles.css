@@ -561,9 +561,9 @@ img, svg { display: block; }
   margin-right: auto;
   padding: 22px 20px 24px;
   text-align: left;
-  background: rgba(18, 12, 8, 0.58);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #1a120d;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: var(--radius);
   box-shadow:
@@ -646,7 +646,7 @@ img, svg { display: block; }
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.94);
   text-align: center;
 }
 .hero-cal__grid {
@@ -663,8 +663,8 @@ img, svg { display: block; }
   padding: 0;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
   font-family: var(--ff-body);
   font-size: 0.88rem;
   font-weight: 600;
@@ -684,7 +684,7 @@ img, svg { display: block; }
   background: transparent;
 }
 .hero-cal__day--muted {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 248, 240, 0.68);
   background: rgba(255, 255, 255, 0.03);
 }
 .hero-cal__day--today {
@@ -723,7 +723,7 @@ img, svg { display: block; }
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.94);
   margin: 0 0 12px;
 }
 .hero-cal__sessions {
@@ -1430,14 +1430,14 @@ details[open] .accordion__icon::after { transform: translate(-50%,-50%) rotate(9
 
 @media (max-width: 700px) {
   .scroll-top {
-    right: 10px;
+    right: 8px;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .pricing-tier {
-    padding-inline-end: 28px;
+    padding-inline-end: 8px;
   }
 
   .hero-cal__session {
@@ -1619,6 +1619,10 @@ details[open] .accordion__icon::after { transform: translate(-50%,-50%) rotate(9
   .nav { padding: 16px 22px; }
   .hero { padding: 110px 22px 70px; }
   .section { padding: 60px 22px; }
+  .section.pricing {
+    padding-right: 52px;
+    padding-bottom: 72px;
+  }
   .section__inner--split { grid-template-columns: 1fr; gap: 32px; }
   .join__inner { flex-direction: column; }
   .modal { padding: 30px 20px; }
