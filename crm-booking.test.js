@@ -288,6 +288,7 @@ describe("describeSubscriptionForStudent", () => {
       today: "2027-01-10",
     });
     assert.match(text, /6 з 8/);
-    assert.match(text, /2027-02-04/);
+    assert.match(text, /04\.02\.2027|2027-02-04/);
+    assert.match(text, /<b>Мій абонемент<\/b>/);
   });
 });
