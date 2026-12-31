@@ -1,8 +1,19 @@
 const tg = window.Telegram?.WebApp;
 function inTelegram() {
-  return Boolean(window.Telegram?.WebApp?.initData);
+  const webApp = window.Telegram?.WebApp;
+  if (webApp?.initData) return true;
+  const platform = String(webApp?.platform || "").toLowerCase();
+  return Boolean(platform && platform !== "unknown");
 }
 const params = new URLSearchParams(location.search);
+const launchToken = params.get("launch") || sessionStorage.getItem("bbm_launch") || "";
+if (params.get("launch")) {
+  try {
+    sessionStorage.setItem("bbm_launch", params.get("launch"));
+  } catch {
+    /* private mode */
+  }
+}
 const demo = params.get("demo") === "1";
 const requestedScreen = params.get("screen") || "home";
 const startScreen = ["home", "week", "schedule", "subscription", "payment", "rules", "privacy"].includes(requestedScreen)
@@ -111,6 +122,7 @@ function apiUrl(path) {
 async function api(path, options = {}) {
   const headers = { Accept: "application/json", ...(options.headers || {}) };
   if (!demo && tg?.initData) headers["X-Telegram-Init-Data"] = tg.initData;
+  else if (!demo && launchToken) headers["X-App-Launch-Token"] = launchToken;
   if (options.body) headers["Content-Type"] = "application/json";
   const res = await fetch(apiUrl(path), { ...options, headers });
   const json = await res.json().catch(() => ({}));
@@ -304,7 +316,12 @@ function render() {
   const root = document.getElementById("screen");
   if (state.error) {
     renderTabs();
-    root.innerHTML = `<section class="quote"><h2>Не вийшло</h2><p class="body">${state.error}</p></section>`;
+    root.innerHTML = `<section class="quote"><h2>Не вийшло</h2><p class="body">${state.error}</p><button class="btn" id="retry-boot" type="button">Спробувати ще раз</button></section>`;
+    document.getElementById("retry-boot")?.addEventListener("click", () => {
+      state.error = "";
+      state.me = null;
+      boot();
+    });
     return;
   }
   if (!state.me) {

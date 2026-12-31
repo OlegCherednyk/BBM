@@ -4,6 +4,7 @@ import { KYIV_TZ, listUpcomingSessions } from "./crm-sessions.js";
 import { loadPreferences } from "./crm-student-store.js";
 import { onlineWeightFromSettings } from "./crm-booking.js";
 import { collectCrmTesters, studentMatchesTester } from "./crm-testers.js";
+import { createLaunchToken } from "./crm-webapp-auth.js";
 import {
   formatWeeklyPromptHtml,
   htmlOptions,
@@ -55,6 +56,7 @@ export async function sendWeeklyPrompts({
   onlyTelegramUserId = null,
   skipDedup = false,
   siteUrl = "https://mozok-tilo-ruh.kyiv.ua",
+  botToken = "",
 }) {
   const flag = await readCrmFlag({ supabase, env });
   const testers = collectCrmTesters({ env, settings: flag.settings });
@@ -114,7 +116,15 @@ export async function sendWeeklyPrompts({
       student.telegram_user_id,
       text,
       htmlOptions({
-        reply_markup: weeklyPromptKeyboard(siteUrl),
+        reply_markup: weeklyPromptKeyboard(siteUrl, {
+          token: botToken
+            ? createLaunchToken({
+                userId: student.telegram_user_id,
+                botToken,
+                nowMs: now instanceof Date ? now.getTime() : Date.now(),
+              })
+            : "",
+        }),
       }),
     );
     if (!skipDedup) {
@@ -131,6 +141,7 @@ export function startCrmStudentCron({
   bot,
   env = process.env,
   siteUrl = "https://mozok-tilo-ruh.kyiv.ua",
+  botToken = "",
 }) {
   if (!supabase || !bot) {
     console.log("[crm-student-cron] disabled: bot or supabase missing");
@@ -158,6 +169,7 @@ export function startCrmStudentCron({
           now: nowKyiv.toJSDate(),
           env,
           siteUrl,
+          botToken,
         });
         console.log(`[crm-student-cron] weekly sent=${result.sent} skipped=${result.skipped}`);
       }
@@ -170,6 +182,7 @@ export function startCrmStudentCron({
           env,
           kind: "weekly_reminder",
           siteUrl,
+          botToken,
         });
         console.log(`[crm-student-cron] monday reminder sent=${result.sent} skipped=${result.skipped}`);
       }

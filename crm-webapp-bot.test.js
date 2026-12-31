@@ -140,6 +140,18 @@ describe("student Mini App bot hook", () => {
     assert.equal(keyboard.keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
   });
 
+  it("puts a signed launch token only on the reply keyboard URL", () => {
+    const keyboard = studentAppReplyKeyboard("https://mozok-tilo-ruh.kyiv.ua", {
+      userId: 111,
+      botToken: "123456:TESTTOKEN",
+      nowMs: 1_800_000_000_000,
+    });
+    const url = new URL(keyboard.keyboard[0][0].web_app.url);
+    assert.equal(url.origin + url.pathname, "https://mozok-tilo-ruh.kyiv.ua/app");
+    assert.ok(url.searchParams.get("launch"));
+    assert.equal(openAppInlineKeyboard("https://mozok-tilo-ruh.kyiv.ua").inline_keyboard[0][0].web_app.url, "https://mozok-tilo-ruh.kyiv.ua/app");
+  });
+
   it("applies the chat menu button and commands on a returning tester /start", async () => {
     const stub = stubTelegramApi();
     const db = createMemoryCrmDb();
