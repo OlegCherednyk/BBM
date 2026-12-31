@@ -147,6 +147,7 @@ describe("CRM Mini App static path", () => {
     assert.equal(isPublicStaticPath("/app/styles.css"), true);
     assert.equal(isPublicStaticPath("/app/fonts/FixelVariable.woff2"), true);
     assert.equal(isPublicStaticPath("/app/fonts/MartianMono-Variable.woff2"), true);
+    assert.equal(isPublicStaticPath("/app/logo.png"), true);
     assert.equal(isPublicStaticPath("/.env"), false);
     assert.equal(isPublicStaticPath("/server.js"), false);
   });
@@ -420,6 +421,12 @@ describe("CRM Mini App registration and student data", () => {
         const pay = await api(base, "/api/app/payment", { initData: initDataFor(olena) });
         assert.equal(pay.status, 200);
         assert.match(pay.json.message, /Оплата скоро/);
+
+        const home = await api(base, "/api/app/home", { initData: initDataFor(olena) });
+        assert.equal(home.status, 200);
+        assert.equal(typeof home.json.upcomingCount, "number");
+        assert.match(home.json.privacyUrl, /\/privacy$/);
+        assert.equal(home.json.banner, undefined);
 
         const saved = await api(base, "/api/app/settings", {
           method: "PUT",

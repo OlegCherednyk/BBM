@@ -86,12 +86,16 @@ function allowedFormats(session, subscriptionInfo) {
 }
 
 function mapSession(session, { bookedIds, subscriptionInfo }) {
+  const durationMinutes = Number(session.slot?.duration_minutes || session.lessonType?.duration_minutes || 60);
   return {
     id: session.id,
     startsAt: session.starts_at,
+    durationMinutes,
     bank: bankFromSession(session),
     directionSlug: session.lessonType?.slug || session.slot?.lesson_type_slug || "",
     directionName: session.lessonType?.name || "Практика",
+    teacherName: session.teacher?.name || "",
+    priceUah: Number(session.lessonType?.single_price_uah) || (session.lessonType?.slug === "contemporary" ? 650 : 550),
     placeName: session.place?.name || "",
     address: session.place?.address || "",
     free: session.free,
@@ -230,6 +234,23 @@ export function createCrmWebApp({
         ok: true,
         registered: isRegisteredStudent(student),
         student: publicStudent(student),
+      });
+    } catch (error) {
+      res.status(500).json({ ok: false, reason: "server", error: error.message });
+    }
+  });
+
+  router.get("/api/app/home", async (req, res) => {
+    try {
+      const student = await requireStudent(req, res);
+      if (!student) return;
+      const bookings = await loadStudentBookings(supabase, student.id);
+      const upcomingCount = bookings.filter((row) => row.status === "booked").length;
+      res.json({
+        ok: true,
+        upcomingCount,
+        privacyUrl: `${siteUrl}/privacy`,
+        rulesUrl: `${siteUrl}/`,
       });
     } catch (error) {
       res.status(500).json({ ok: false, reason: "server", error: error.message });

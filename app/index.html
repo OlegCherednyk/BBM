@@ -6,6 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#FFF1EA" />
     <title>mozok.tilo.ruh</title>
+    <link rel="icon" type="image/png" href="/app/logo.png" />
     <link rel="preload" href="/app/fonts/FixelVariable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/app/fonts/MartianMono-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/app/styles.css" />
@@ -13,21 +14,31 @@
   </head>
   <body>
     <div class="grain" aria-hidden="true"></div>
-    <p class="brand-mark brand-mark--tl" translate="no">mozok.tilo.ruh</p>
-    <p class="brand-mark brand-mark--tr" translate="no">mozok.tilo.ruh</p>
     <div class="app" id="app">
-      <header class="top">
-        <p class="kicker" id="hello"></p>
-        <h1 id="screen-title">мій тиждень</h1>
-      </header>
+      <header class="top" id="top"></header>
       <p id="status" class="sr-only" role="status" aria-live="polite"></p>
       <main id="screen" class="screen"></main>
       <nav class="tabs" id="tabs" hidden aria-label="Розділи кабінету">
-        <button type="button" data-screen="week">тиждень</button>
-        <button type="button" data-screen="schedule">розклад</button>
-        <button type="button" data-screen="subscription">абонемент</button>
-        <button type="button" data-screen="payment">оплата</button>
-        <button type="button" data-screen="settings">ще</button>
+        <button type="button" data-screen="home" aria-label="Головна">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20H4z"/></svg>
+          <span>дім</span>
+        </button>
+        <button type="button" data-screen="week" aria-label="Мої практики">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+          <span>практики</span>
+        </button>
+        <button type="button" data-screen="schedule" aria-label="Розклад">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+          <span>розклад</span>
+        </button>
+        <button type="button" data-screen="subscription" aria-label="Абонемент">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="3"/><path d="M4 10h16"/></svg>
+          <span>абонемент</span>
+        </button>
+        <button type="button" data-screen="payment" aria-label="Оплата">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M3 11h18"/></svg>
+          <span>оплата</span>
+        </button>
       </nav>
     </div>
     <div class="sheet" id="sheet" hidden>

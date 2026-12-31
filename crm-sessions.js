@@ -155,6 +155,8 @@ export async function listUpcomingSessions({
   const typesById = new Map(catalog.lessonTypes.map((row) => [row.id, row]));
   const placesById = new Map(catalog.places.map((row) => [row.id, row]));
   const slotsById = new Map(catalog.slots.map((row) => [row.id, row]));
+  const teachersRes = await supabase.from("teachers").select("id, name");
+  const teachersById = new Map((teachersRes.data || []).map((row) => [row.id, row]));
 
   return sessions.map((session) => {
     const sessionBookings = bookings.filter((row) => row.session_id === session.id);
@@ -166,11 +168,13 @@ export async function listUpcomingSessions({
     const lessonType = typesById.get(session.lesson_type_id) || null;
     const place = placesById.get(session.place_id) || null;
     const slot = slotsById.get(session.schedule_slot_id) || null;
+    const teacher = teachersById.get(session.teacher_id) || null;
     return {
       ...session,
       lessonType,
       place,
       slot,
+      teacher,
       bookings: sessionBookings,
       occupancy: places.occupancy,
       free: places.free,
