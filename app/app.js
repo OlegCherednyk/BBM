@@ -7,15 +7,6 @@ const startScreen = ["home", "week", "schedule", "subscription", "payment"].incl
   : "home";
 const demoRegistered = params.get("registered") !== "0";
 
-const DIRECTION_COLORS = {
-  gentle_flow: "#70872c",
-  stretching: "#cdaa8e",
-  awakening: "#8a5a32",
-  mobilizing: "#a67c52",
-  contemporary: "#d7b79a",
-  training: "#5c6f24",
-};
-
 const state = {
   screen: startScreen === "schedule" ? "schedule" : startScreen,
   me: null,
@@ -161,13 +152,19 @@ function formatLabel(format) {
   return "студія · разово";
 }
 
-function intensityDots(value) {
+function intensityLevel(value) {
   const n = Number(value);
-  if (!Number.isInteger(n) || n < 1 || n > 3) return "";
+  if (!Number.isInteger(n) || n < 1 || n > 3) return 0;
+  return n;
+}
+
+function intensityDots(value) {
+  const n = intensityLevel(value);
+  if (!n) return "";
   const dots = [1, 2, 3]
     .map((step) => `<i class="dot${step <= n ? " is-on" : ""}" aria-hidden="true"></i>`)
     .join("");
-  return `<span class="intensity" role="img" aria-label="Складність ${n} з 3">${dots}</span>`;
+  return `<span class="intensity intensity--${n}" role="img" aria-label="Складність ${n} з 3">${dots}</span>`;
 }
 
 function firstName() {
@@ -417,9 +414,9 @@ function renderSchedule() {
                 const start = kyivParts(row.startsAt).time;
                 const end = endTime(row.startsAt, row.durationMinutes);
                 const disabled = spotsCount(row.free) <= 0 || row.alreadyBooked;
-                const color = DIRECTION_COLORS[row.directionSlug] || "#70872c";
+                const level = intensityLevel(row.intensity);
                 return `
-                  <button class="practice" data-book="${row.id}" type="button" ${disabled ? "disabled" : ""} style="--dir:${color}">
+                  <button class="practice${level ? ` intensity--${level}` : ""}" data-book="${row.id}" type="button" ${disabled ? "disabled" : ""}>
                     <i class="bar" aria-hidden="true"></i>
                     <span>
                       <p class="practice__time">${start} – ${end} ${intensityDots(row.intensity)} <span class="practice__place">${row.placeName || ""}</span></p>

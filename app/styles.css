@@ -273,7 +273,10 @@ a { color: inherit; }
   color: inherit;
 }
 .practice:disabled { opacity: 0.55; }
-.bar { border-radius: 99px; background: var(--dir, var(--olive)); }
+.intensity--1 { --intensity: #cdaa8e; }
+.intensity--2 { --intensity: #70872c; }
+.intensity--3 { --intensity: #351d13; }
+.bar { border-radius: 99px; background: var(--intensity, var(--olive)); }
 .practice__time {
   margin: 0;
   font-family: "Martian Mono", monospace;
@@ -288,18 +291,22 @@ a { color: inherit; }
 .intensity {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 .intensity .dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  border: 1px solid var(--hairline);
+  border: 1.5px solid #8a6a52;
   background: transparent;
+  box-sizing: border-box;
 }
 .intensity .dot.is-on {
-  background: var(--olive);
-  border-color: var(--olive);
+  background: var(--intensity, var(--olive));
+  border-color: var(--intensity, var(--olive));
+}
+.intensity--1 .dot.is-on {
+  border-color: #8a6a52;
 }
 .when .intensity { margin-left: 6px; }
 .practice__place, .practice__teacher, .practice__meta {

@@ -2146,6 +2146,100 @@ async function loadLessonTypesIntoCache() {
   cachedLessonTypes = data || [];
 }
 
+function lessonTypeIntensity(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 3) return 0;
+  return n;
+}
+
+function intensityPickerHtml(lt) {
+  const current = lessonTypeIntensity(lt.intensity);
+  const radios = [1, 2, 3]
+    .map((step) => {
+      const on = current > 0 && step <= current;
+      const checked = step === current;
+      return (
+        `<button type="button" class="admin-intensity__dot${on ? " is-on" : ""}" role="radio"` +
+        ` aria-checked="${checked ? "true" : "false"}" aria-label="Складність ${step} з 3"` +
+        ` data-lt-intensity="${step}" tabindex="${checked || (!current && step === 1) ? "0" : "-1"}"></button>`
+      );
+    })
+    .join("");
+  return (
+    `<div class="admin-field admin-grid-span-2">` +
+    `<span class="admin-field__label-row" id="lt-intensity-${lt.id}">Складність</span>` +
+    `<div class="admin-intensity intensity--${current || 0}" role="radiogroup" aria-labelledby="lt-intensity-${lt.id}">${radios}</div>` +
+    `</div>`
+  );
+}
+
+function paintIntensityPicker(group, value) {
+  const current = lessonTypeIntensity(value);
+  group.classList.remove("intensity--1", "intensity--2", "intensity--3");
+  if (current) group.classList.add(`intensity--${current}`);
+  for (const radio of group.querySelectorAll("[data-lt-intensity]")) {
+    const step = Number(radio.getAttribute("data-lt-intensity"));
+    radio.classList.toggle("is-on", current > 0 && step <= current);
+    radio.setAttribute("aria-checked", step === current ? "true" : "false");
+    radio.tabIndex = step === current || (!current && step === 1) ? 0 : -1;
+  }
+}
+
+async function saveLessonTypeIntensity(lt, group, next) {
+  const previous = lessonTypeIntensity(lt.intensity);
+  paintIntensityPicker(group, next);
+  try {
+    const json = await fetchAdminJson(`/api/admin/lesson-types/${encodeURIComponent(lt.id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ intensity: next }),
+    });
+    lt.intensity = json.lessonType?.intensity ?? next;
+    const cached = cachedLessonTypes.find((row) => row.id === lt.id);
+    if (cached) cached.intensity = lt.intensity;
+    showDashOk("Складність збережено.");
+  } catch (error) {
+    paintIntensityPicker(group, previous);
+    showDashError(error?.message || String(error));
+  }
+}
+
+function bindIntensityPicker(wrap, lt) {
+  const group = wrap.querySelector("[role='radiogroup']");
+  if (!group) return;
+  const choose = (step) => {
+    if (lessonTypeIntensity(step) === 0) return;
+    clearDashMessages();
+    saveLessonTypeIntensity(lt, group, step);
+  };
+  group.addEventListener("click", (event) => {
+    const radio = event.target.closest("[data-lt-intensity]");
+    if (!radio) return;
+    choose(Number(radio.getAttribute("data-lt-intensity")));
+  });
+  group.addEventListener("keydown", (event) => {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (event.key === "Home") {
+      event.preventDefault();
+      choose(1);
+      group.querySelector("[data-lt-intensity='1']")?.focus();
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      choose(3);
+      group.querySelector("[data-lt-intensity='3']")?.focus();
+      return;
+    }
+    const delta = keys[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const current = lessonTypeIntensity(lt.intensity) || 1;
+    const next = Math.min(3, Math.max(1, current + delta));
+    choose(next);
+    group.querySelector(`[data-lt-intensity="${next}"]`)?.focus();
+  });
+}
+
 function renderLessonTypesPanel() {
   const root = maybeEl("lessonTypesList");
   if (!root) return;
@@ -2165,11 +2259,13 @@ function renderLessonTypesPanel() {
       `<input data-lt-name type="text" required /></div>` +
       `<div class="admin-field"><label>Тривалість (хв)</label>` +
       `<input data-lt-dur type="number" min="15" step="5" /></div>` +
+      intensityPickerHtml(lt) +
       `<div class="admin-actions" style="align-self:end"><button type="submit" class="btn btn--primary btn--sm">Зберегти</button></div>` +
       `</form>`;
 
     wrap.querySelector("[data-lt-name]").value = lt.name || "";
     wrap.querySelector("[data-lt-dur]").value = String(lt.duration_minutes ?? 60);
+    bindIntensityPicker(wrap, lt);
 
     wrap.querySelector("[data-lt-edit]").addEventListener("submit", async (e) => {
       e.preventDefault();

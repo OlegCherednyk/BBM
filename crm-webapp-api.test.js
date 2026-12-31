@@ -173,11 +173,18 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /data-icon="wallet"/);
     assert.match(js, /Складність \$\{/);
     assert.match(js, /intensityDots/);
+    assert.match(js, /intensity--\$\{/);
+    assert.doesNotMatch(js, /DIRECTION_COLORS/);
     assert.match(html, /data-icon="pass"/);
     assert.match(html, /data-icon="wallet"/);
     assert.doesNotMatch(css, /data-theme="dark"|prefers-color-scheme/);
     assert.match(css, /#fff1ea/i);
     assert.match(css, /#351d13/i);
+    assert.match(css, /\.intensity \.dot \{[^}]*width:\s*8px/s);
+    assert.match(css, /\.intensity--1[^{]*\{[^}]*#cdaa8e/is);
+    assert.match(css, /\.intensity--2[^{]*\{[^}]*#70872c/is);
+    assert.match(css, /\.intensity--3[^{]*\{[^}]*#351d13/is);
+    assert.match(css, /\.bar \{[^}]*background:\s*var\(--intensity/s);
   });
 });
 
@@ -337,6 +344,10 @@ describe("CRM Mini App registration and student data", () => {
         assert.ok(session);
         assert.equal(session.bank, "right");
         assert.equal(session.intensity, 1);
+        db.tables.lesson_types.find((row) => row.slug === "gentle_flow").intensity = 3;
+        const remapped = await api(base, "/api/app/schedule", { initData: initDataFor(olena) });
+        assert.equal(remapped.json.sessions.find((row) => row.directionSlug === "gentle_flow")?.intensity, 3);
+        db.tables.lesson_types.find((row) => row.slug === "gentle_flow").intensity = 1;
         assert.ok(session.formats.includes("single"));
         assert.equal(session.formats.includes("online"), false);
 
@@ -487,6 +498,9 @@ describe("CRM Mini App demo mode", () => {
         const schedule = await api(base, "/api/app/schedule?demo=1");
         assert.ok(schedule.json.sessions.length >= 1);
         assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "contemporary")?.intensity, 3);
+        assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "training")?.intensity, 2);
+        assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "mobilizing")?.intensity, 3);
+        assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "awakening")?.intensity, 1);
         assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "gentle_flow")?.intensity, 1);
         assert.equal(week.json.bookings.find((row) => row.title === "Стретчинг")?.intensity, 1);
       },
