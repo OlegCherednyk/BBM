@@ -10,6 +10,7 @@ import {
   paymentStubText,
   remainingForSubscription,
 } from "./crm-booking.js";
+import { buildAppPriceCatalog } from "./crm-app-prices.js";
 import { listUpcomingSessions } from "./crm-sessions.js";
 import { readCrmFlag } from "./crm-settings.js";
 import {
@@ -470,19 +471,21 @@ export function createCrmWebApp({
     try {
       const student = await requireStudent(req, res);
       if (!student) return;
+      const [pricesRes, typesRes] = await Promise.all([
+        supabase.from("prices").select("price_kind, visits_count, amount_uah, lesson_type_id, lesson_types(slug)"),
+        supabase.from("lesson_types").select("id, slug, name, online_allowed"),
+      ]);
+      if (pricesRes.error) throw new Error(pricesRes.error.message);
+      if (typesRes.error) throw new Error(typesRes.error.message);
+      const typesById = new Map((typesRes.data || []).map((row) => [row.id, row]));
+      const priceRows = (pricesRes.data || []).map((row) => ({
+        ...row,
+        lesson_types: row.lesson_types || typesById.get(row.lesson_type_id) || null,
+      }));
       res.json({
         ok: true,
         stub: true,
-        message: paymentStubText(),
-        prices: [
-          { label: "Разова 1 год", amount: "550 грн" },
-          { label: "Сучасний танець", amount: "650 грн" },
-          { label: "Онлайн", amount: "300 грн" },
-          { label: "Абонемент 4", amount: "2000 грн" },
-          { label: "Абонемент 8", amount: "3600 грн" },
-          { label: "Абонемент 12", amount: "4800 грн" },
-          { label: "Безліміт", amount: "6000 грн" },
-        ],
+        ...buildAppPriceCatalog(priceRows, typesRes.data || []),
       });
     } catch (error) {
       res.status(500).json({ ok: false, reason: "server", error: error.message });

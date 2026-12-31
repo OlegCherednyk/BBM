@@ -61,7 +61,8 @@ a { color: inherit; }
   flex-direction: column;
   padding: calc(12px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
 }
-.app.has-tabs { padding-bottom: calc(var(--tabs-pad, 88px) + var(--safe-bottom)); }
+.app.has-tabs { padding-bottom: calc(var(--tabs-pad, 108px) + var(--safe-bottom)); }
+.screen { padding-bottom: 12px; }
 
 .top {
   display: flex;
@@ -440,11 +441,153 @@ input[type="text"], input[type="tel"] {
   background: var(--white);
   color: var(--brown);
 }
-.price-row {
+.price-card {
+  background: var(--white);
+  border: 1px solid #e8d9cd;
+  border-radius: 18px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.price-card h2 {
+  font-size: 20px;
+  font-weight: 420;
+  letter-spacing: 0.01em;
+}
+.price-card__eyebrow {
+  margin: 0;
+  color: #5e6c23;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.price-card__lead { margin: 0; color: var(--muted); font-size: 13px; }
+.price-pack-list, .price-terms { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; overflow: visible; }
+.price-card { overflow: visible; }
+.price-pack {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid #e8d9cd;
+  border-radius: 14px;
+  background: #fffaf6;
+}
+.price-pack strong, .price-pack__per {
+  font-family: "Martian Mono", monospace;
+  font-stretch: 75%;
+  white-space: nowrap;
+}
+.price-pack__buycol {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+}
+.price-pack strong {
+  width: max-content;
+  align-self: end;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: right;
+}
+.price-pack.is-best { background: #fff1ea; border-color: #70872c; padding-top: 16px; }
+.price-pack__title {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 550;
+}
+.price-pack__meta {
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
-  justify-content: space-between;
-  padding: 14px 0;
-  border-top: 1px solid var(--hairline);
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.price-pack__per { color: var(--muted); font-size: 12px; }
+.price-pack__note {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.price-best-tag {
+  position: absolute;
+  top: -8px;
+  right: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--brown);
+  color: var(--cream);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.price-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: #5e6c23;
+  color: var(--white);
+  font-family: "Martian Mono", monospace;
+  font-stretch: 75%;
+  font-size: 12px;
+  font-weight: 700;
+}
+.price-buy {
+  position: relative;
+  width: 100%;
+  height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--brown);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+}
+.price-buy::before {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+.purchase-sheet__price {
+  margin: 0;
+  font-family: "Martian Mono", monospace;
+  font-stretch: 75%;
+  font-size: 22px;
+  font-weight: 700;
+}
+.price-terms { gap: 6px; color: var(--text); font-size: 14px; }
+.price-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.price-chips span {
+  border: 1px solid #e8d9cd;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--cream);
+  font-size: 12px;
 }
 .big-number { font-size: 64px; font-weight: 720; line-height: 0.9; margin: 8px 0; }
 .form-error { margin: 0; }

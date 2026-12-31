@@ -1,5 +1,5 @@
 import { DateTime } from "luxon";
-import { paymentStubText } from "./crm-booking.js";
+import { buildAppPriceCatalog } from "./crm-app-prices.js";
 
 const KYIV = "Europe/Kyiv";
 
@@ -256,18 +256,28 @@ export function demoSubscription() {
 }
 
 export function demoPayment() {
+  const priceRows = [
+    { price_kind: "single", visits_count: 1, amount_uah: 550, lesson_types: { slug: "training" } },
+    { price_kind: "single", visits_count: 1, amount_uah: 650, lesson_types: { slug: "contemporary" } },
+    { price_kind: "online", visits_count: 1, amount_uah: 300, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: 4, amount_uah: 2000, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: 8, amount_uah: 3600, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: 12, amount_uah: 4800, lesson_types: { slug: "training" } },
+    { price_kind: "abon", visits_count: null, amount_uah: 6000, lesson_types: { slug: "training" } },
+  ];
+  const directions = [
+    { slug: "gentle_flow", name: "Дбайливий flow", online_allowed: false },
+    { slug: "stretching", name: "Стретчинг", online_allowed: true },
+    { slug: "awakening", name: "Пробуджуюча руханка", online_allowed: true },
+    { slug: "mobilizing", name: "Мобілізуюча практика", online_allowed: true },
+    { slug: "training", name: "Тренаж", online_allowed: true },
+    { slug: "contemporary", name: "Сучасний танець", online_allowed: false },
+  ];
   return {
     ok: true,
     demo: true,
     stub: true,
-    message: paymentStubText(),
-    prices: [
-      { label: "Разова 1 год", amount: "550 грн" },
-      { label: "Сучасний танець", amount: "650 грн" },
-      { label: "Онлайн", amount: "300 грн" },
-      { label: "Абонемент 4", amount: "2000 грн" },
-      { label: "Абонемент 8", amount: "3600 грн" },
-    ],
+    ...buildAppPriceCatalog(priceRows, directions),
   };
 }
 

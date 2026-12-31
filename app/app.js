@@ -16,8 +16,10 @@ if (params.get("launch")) {
 }
 const demo = params.get("demo") === "1";
 const requestedScreen = params.get("screen") || "home";
-const startScreen = ["home", "week", "schedule", "subscription", "payment", "rules", "privacy"].includes(requestedScreen)
-  ? requestedScreen
+const startScreen = ["home", "week", "schedule", "subscription", "prices", "payment", "rules", "privacy"].includes(requestedScreen)
+  ? requestedScreen === "payment"
+    ? "prices"
+    : requestedScreen
   : "home";
 const demoRegistered = params.get("registered") !== "0";
 
@@ -28,7 +30,7 @@ const state = {
   week: null,
   schedule: null,
   subscription: null,
-  payment: null,
+  prices: null,
   bank: "all",
   direction: "all",
   selectedDay: "",
@@ -44,7 +46,7 @@ const titles = {
   week: "мої практики",
   schedule: "розклад",
   subscription: "абонемент",
-  payment: "оплата",
+  prices: "ціни",
   register: "реєстрація",
   rules: "правила",
   privacy: "приватність",
@@ -301,7 +303,7 @@ function renderTabs() {
   const show = Boolean(state.me?.registered) && state.screen !== "home" && state.screen !== "register";
   tabs.hidden = !show;
   app.classList.toggle("has-tabs", show);
-  if (show) app.style.setProperty("--tabs-pad", `${tabs.offsetHeight + 28}px`);
+  if (show) app.style.setProperty("--tabs-pad", `${tabs.offsetHeight + 36}px`);
   else app.style.removeProperty("--tabs-pad");
   for (const button of tabs.querySelectorAll("button")) {
     const on = button.dataset.screen === state.screen;
@@ -342,7 +344,7 @@ function render() {
   if (state.screen === "week") root.innerHTML = renderWeek();
   if (state.screen === "schedule") root.innerHTML = renderSchedule();
   if (state.screen === "subscription") root.innerHTML = renderSubscription();
-  if (state.screen === "payment") root.innerHTML = renderPayment();
+  if (state.screen === "prices") root.innerHTML = renderPrices();
   if (state.screen === "rules") root.innerHTML = renderLegal("rules");
   if (state.screen === "privacy") root.innerHTML = renderLegal("privacy");
   bindScreen();
@@ -369,9 +371,9 @@ function renderHome() {
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
             <span>Розклад</span>
           </button>
-          <button class="tile" data-go="payment" type="button">
-            <svg data-icon="wallet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H15"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M16 13h5v3h-5a1.5 1.5 0 0 1 0-3z"/><path d="M8 12.2h3.4M8 14.4h3.4M9.7 11.2v4.4"/></svg>
-            <span>Оплата</span>
+          <button class="tile" data-go="prices" type="button">
+            <svg data-icon="prices" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H14l6 6v6.5A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="10" r="1.2"/><path d="M12.5 14.5h4"/></svg>
+            <span>Ціни</span>
           </button>
         </div>
         <button class="book-pill" data-go="schedule" type="button">Записатися на практику</button>
@@ -530,10 +532,84 @@ function renderSubscription() {
   </section>`;
 }
 
-function renderPayment() {
-  const prices = state.payment?.prices || [];
-  return `<section class="quote"><h2>Оплата</h2><p class="body">Онлайн-оплата ще готується. Поки що можна оплатити в студії.</p></section>
-    <section>${prices.map((row) => `<div class="price-row"><span>${row.label}</span><strong>${row.amount}</strong></div>`).join("")}</section>`;
+function formatUah(amount) {
+  return `${Number(amount).toLocaleString("uk-UA")} грн`;
+}
+
+function priceBuyButton(row) {
+  return `<button class="price-buy" type="button" data-buy="${row.id}">Купити</button>`;
+}
+
+function renderPriceOffer(row, detail) {
+  return `<li class="price-pack${row.bestValue ? " is-best" : ""}">
+    ${row.bestValue ? `<span class="price-best-tag">Найвигідніше</span>` : ""}
+    <p class="price-pack__title">${row.title}</p>
+    <div class="price-pack__meta">${detail}</div>
+    <div class="price-pack__buycol">
+      <strong>${formatUah(row.amount)}</strong>
+      ${priceBuyButton(row)}
+    </div>
+  </li>`;
+}
+
+function findPriceItem(packageId) {
+  const catalog = state.prices || {};
+  return [...(catalog.singles || []), ...(catalog.packages || [])].find((row) => row.id === packageId) || null;
+}
+
+function startPurchase(packageId) {
+  const item = findPriceItem(packageId);
+  if (!item) return;
+  openSheet(`
+    <h2 id="sheet-title">${item.title}</h2>
+    <p class="purchase-sheet__price">${formatUah(item.amount)}</p>
+    <p class="body">Онлайн-оплата з’явиться скоро. Зараз оплата в студії перед практикою.</p>
+    <button class="btn" id="sheet-close" type="button">Зрозуміло</button>`);
+  document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
+}
+
+function renderPrices() {
+  const catalog = state.prices || {};
+  const singles = catalog.singles || [];
+  const packages = catalog.packages || [];
+  const terms = catalog.terms || [];
+  const directions = catalog.directions || [];
+  return `
+    <section class="price-card">
+      <p class="price-card__eyebrow">Вартість</p>
+      <h2>Разові практики</h2>
+      <p class="price-card__lead">Оплата за одне заняття.</p>
+      <ul class="price-pack-list">
+        ${singles
+          .map((row) => renderPriceOffer(row, `<span class="price-pack__note">${row.included}</span>`))
+          .join("")}
+      </ul>
+    </section>
+    <section class="price-card">
+      <h2>Абонементи</h2>
+      <p class="price-card__lead">На всі напрями.</p>
+      <ul class="price-pack-list">
+        ${packages
+          .map((row) => {
+            const per = row.perPractice != null ? `<span class="price-pack__per">${formatUah(row.perPractice)} / практика</span>` : "";
+            const discount = row.discountPct != null ? `<span class="price-pill">−${row.discountPct}%</span>` : "";
+            const note = row.included ? `<span class="price-pack__note">${row.included}</span>` : "";
+            return renderPriceOffer(row, `${per}${discount}${note}`);
+          })
+          .join("")}
+      </ul>
+    </section>
+    <section class="price-card price-card--terms">
+      <h2>Умови</h2>
+      <ul class="price-terms">${terms.map((line) => `<li>${line}</li>`).join("")}</ul>
+      ${catalog.contemporaryNote ? `<p class="price-card__lead">${catalog.contemporaryNote}</p>` : ""}
+      ${
+        directions.length
+          ? `<div class="price-chips">${directions.map((name) => `<span>${name}</span>`).join("")}</div>`
+          : ""
+      }
+      <p class="price-card__lead">${catalog.note || "Оплата поки що в студії."}</p>
+    </section>`;
 }
 
 function renderLegal(kind) {
@@ -611,6 +687,9 @@ function openFilterSheet() {
 function bindScreen() {
   document.querySelectorAll("[data-go]").forEach((button) => {
     button.addEventListener("click", () => go(button.dataset.go));
+  });
+  document.querySelectorAll("[data-buy]").forEach((button) => {
+    button.addEventListener("click", () => startPurchase(button.dataset.buy));
   });
   document.getElementById("bank-select")?.addEventListener("change", async (event) => {
     state.bank = event.target.value;
@@ -761,9 +840,9 @@ async function go(screen) {
       const res = await api("/api/app/subscription");
       if (res.status === 200) state.subscription = res.json;
     }
-    if (screen === "payment") {
+    if (screen === "prices") {
       const res = await api("/api/app/payment");
-      if (res.status === 200) state.payment = res.json;
+      if (res.status === 200) state.prices = res.json;
     }
   } catch {
     if (seq === navSeq) state.error = "Не вдалося завантажити. Спробуй ще раз.";
