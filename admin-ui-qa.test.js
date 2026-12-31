@@ -93,3 +93,87 @@ describe("public calendar month change", () => {
     assert.match(script, /calNext\.addEventListener\("click"[\s\S]*syncSelectedDayToView/);
   });
 });
+
+function parseCssColor(value) {
+  const hex = String(value).trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const raw = hex[1].length === 3 ? hex[1].split("").map((ch) => ch + ch).join("") : hex[1];
+    return {
+      r: parseInt(raw.slice(0, 2), 16),
+      g: parseInt(raw.slice(2, 4), 16),
+      b: parseInt(raw.slice(4, 6), 16),
+      a: 1,
+    };
+  }
+  const rgb = String(value)
+    .trim()
+    .match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (!rgb) throw new Error(`Unsupported color: ${value}`);
+  return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a: rgb[4] == null ? 1 : Number(rgb[4]) };
+}
+
+function composite(fg, bg) {
+  const a = fg.a;
+  return {
+    r: fg.r * a + bg.r * (1 - a),
+    g: fg.g * a + bg.g * (1 - a),
+    b: fg.b * a + bg.b * (1 - a),
+    a: 1,
+  };
+}
+
+function relLum({ r, g, b }) {
+  const lin = (c) => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrastRatio(fg, bg) {
+  const a = relLum(fg);
+  const b = relLum(bg);
+  const lighter = Math.max(a, b);
+  const darker = Math.min(a, b);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function cssBlock(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]+)\\}`));
+  assert.ok(match, `missing ${selector}`);
+  return match[1];
+}
+
+function cssProp(block, prop) {
+  const match = block.match(new RegExp(`${prop}\\s*:\\s*([^;]+);`));
+  assert.ok(match, `missing ${prop}`);
+  return match[1].trim();
+}
+
+describe("public calendar contrast and mobile back-to-top", () => {
+  const css = readFileSync(new URL("./assets/css/styles.css", import.meta.url), "utf8");
+
+  it("keeps calendar text at WCAG AA on a solid dark background", () => {
+    const cal = cssBlock(css, ".hero-cal");
+    const bg = parseCssColor(cssProp(cal, "background"));
+    assert.equal(bg.a, 1, "calendar background must be opaque");
+
+    const checks = [
+      [".hero-cal__weekdays", 4.5],
+      [".hero-cal__day", 4.5],
+      [".hero-cal__detail-date", 4.5],
+      [".hero-cal__day--muted", 3],
+    ];
+    for (const [selector, min] of checks) {
+      const fg = composite(parseCssColor(cssProp(cssBlock(css, selector), "color")), bg);
+      const ratio = contrastRatio(fg, bg);
+      assert.ok(ratio >= min, `${selector} contrast ${ratio.toFixed(2)} < ${min}`);
+    }
+  });
+
+  it("keeps the mobile back-to-top button clear of pricing cards", () => {
+    assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*\.section\.pricing[\s\S]*padding-right:/);
+    assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*\.scroll-top[\s\S]*right:\s*8px/);
+  });
+});
