@@ -523,6 +523,16 @@ function priceBuyButton(row) {
   return `<button class="price-buy${row.bestValue ? " price-buy--best" : ""}" type="button" data-buy="${row.id}">Купити</button>`;
 }
 
+function renderPriceOffer(row, detail) {
+  return `<li class="price-pack${row.bestValue ? " is-best" : ""}">
+    ${row.bestValue ? `<span class="price-best-tag">Найвигідніше</span>` : ""}
+    <p class="price-pack__title">${row.title}</p>
+    <strong>${formatUah(row.amount)}</strong>
+    <div class="price-pack__meta">${detail}</div>
+    ${priceBuyButton(row)}
+  </li>`;
+}
+
 function findPriceItem(packageId) {
   const catalog = state.prices || {};
   return [...(catalog.singles || []), ...(catalog.packages || [])].find((row) => row.id === packageId) || null;
@@ -550,18 +560,9 @@ function renderPrices() {
       <p class="price-card__eyebrow">Вартість</p>
       <h2>Разові практики</h2>
       <p class="price-card__lead">Оплата за одне заняття.</p>
-      <ul class="price-tiers">
+      <ul class="price-pack-list">
         ${singles
-          .map(
-            (row) => `<li class="price-tier">
-              <div>
-                <p class="price-tier__label">${row.title}</p>
-                <p class="price-tier__included">${row.included}</p>
-              </div>
-              <strong>${formatUah(row.amount)}</strong>
-              ${priceBuyButton(row)}
-            </li>`,
-          )
+          .map((row) => renderPriceOffer(row, `<span class="price-pack__note">${row.included}</span>`))
           .join("")}
       </ul>
     </section>
@@ -571,20 +572,10 @@ function renderPrices() {
       <ul class="price-pack-list">
         ${packages
           .map((row) => {
-            const per = row.perPractice != null ? `${formatUah(row.perPractice)} / практика` : "";
-            return `<li class="price-pack${row.bestValue ? " is-best" : ""}">
-              <div class="price-pack__top">
-                <p class="price-pack__title">${row.title}</p>
-                <strong>${formatUah(row.amount)}</strong>
-              </div>
-              <div class="price-pack__meta">
-                ${per ? `<span class="price-pack__per">${per}</span>` : ""}
-                ${row.discountPct != null ? `<span class="price-pill">−${row.discountPct}%</span>` : ""}
-                ${row.bestValue ? `<span class="price-pill price-pill--best">Найвигідніше</span>` : ""}
-              </div>
-              ${row.included ? `<p class="price-pack__note">${row.included}</p>` : ""}
-              ${priceBuyButton(row)}
-            </li>`;
+            const per = row.perPractice != null ? `<span class="price-pack__per">${formatUah(row.perPractice)} / практика</span>` : "";
+            const discount = row.discountPct != null ? `<span class="price-pill">−${row.discountPct}%</span>` : "";
+            const note = row.included ? `<span class="price-pack__note">${row.included}</span>` : "";
+            return renderPriceOffer(row, `${per}${discount}${note}`);
           })
           .join("")}
       </ul>

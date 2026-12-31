@@ -32,7 +32,7 @@ describe("buildAppPriceCatalog", () => {
     assert.equal(twelve.bestValue, true);
     assert.equal(eight.bestValue, false);
     assert.equal(catalog.singles.find((row) => row.id === "contemporary").amount, 650);
-    assert.match(catalog.packages.find((row) => row.id === "unlimited").included, /12/);
+    assert.equal(catalog.packages.find((row) => row.id === "unlimited").included, "28 днів без обмежень");
     assert.equal(catalog.packages.find((row) => row.id === "abon4").included, "");
     assert.deepEqual(catalog.directions, ["Тренаж", "Сучасний танець"]);
     assert.match(catalog.terms.join(" "), /28/);

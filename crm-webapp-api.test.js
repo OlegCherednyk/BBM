@@ -196,7 +196,11 @@ describe("CRM Mini App static path", () => {
     assert.doesNotMatch(js, /до попереднього/);
     assert.match(js, /price-pill/);
     assert.match(js, /Купити/);
+    assert.match(js, /price-best-tag/);
     assert.match(js, /function startPurchase\(/);
+    assert.match(css, /\.price-buy \{[^}]*height:\s*32px/s);
+    assert.match(css, /\.price-buy::before/);
+    assert.match(css, /\.price-best-tag/);
     assert.match(js, /Онлайн-оплата з’явиться скоро\. Зараз оплата в студії перед практикою\./);
     assert.match(js, /Зрозуміло/);
     assert.doesNotMatch(js, /Економія/);

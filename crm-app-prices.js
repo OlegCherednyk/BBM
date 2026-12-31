@@ -33,7 +33,7 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
       id: "contemporary",
       title: "Сучасний танець",
       amount: picked.contemporary,
-      included: "90 хвилин. В абонементі списує один візит.",
+      included: "90 хвилин, в абонементі 1 візит",
     },
     picked.online != null && {
       id: "online",
@@ -60,7 +60,7 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
       perPractice: per,
       discountPct: discountPct(per, single),
       bestValue: false,
-      included: row.visits ? "" : `Скільки завгодно за ${validity} днів, заморозка ${row.freezeDays} днів.`,
+      included: row.visits ? "" : `${validity} днів без обмежень`,
     };
   });
 
