@@ -85,6 +85,12 @@ function allowedFormats(session, subscriptionInfo) {
   return formats;
 }
 
+function intensityOf(lessonType) {
+  const value = Number(lessonType?.intensity);
+  if (!Number.isInteger(value) || value < 1 || value > 3) return null;
+  return value;
+}
+
 function mapSession(session, { bookedIds, subscriptionInfo }) {
   const durationMinutes = Number(session.slot?.duration_minutes || session.lessonType?.duration_minutes || 60);
   return {
@@ -96,6 +102,7 @@ function mapSession(session, { bookedIds, subscriptionInfo }) {
     directionName: session.lessonType?.name || "Практика",
     teacherName: session.teacher?.name || "",
     priceUah: Number(session.lessonType?.single_price_uah) || (session.lessonType?.slug === "contemporary" ? 650 : 550),
+    intensity: intensityOf(session.lessonType),
     placeName: session.place?.name || "",
     address: session.place?.address || "",
     free: session.free,
@@ -287,6 +294,7 @@ export function createCrmWebApp({
             title: session.lessonType?.name || "Практика",
             bank: bankFromSession(session),
             placeName: session.place?.name || "",
+            intensity: intensityOf(session.lessonType),
             lateCancel,
           };
         })

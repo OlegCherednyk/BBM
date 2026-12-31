@@ -173,6 +173,17 @@ export function demoSchedule(now = new Date()) {
       alreadyBooked: true,
     },
   ];
+  const intensityBySlug = {
+    gentle_flow: 1,
+    stretching: 1,
+    awakening: 2,
+    mobilizing: 2,
+    training: 2,
+    contemporary: 3,
+  };
+  for (const session of sessions) {
+    session.intensity = intensityBySlug[session.directionSlug] ?? null;
+  }
   return {
     ok: true,
     demo: true,
@@ -204,6 +215,7 @@ export function demoWeek(now = new Date()) {
       title: session.directionName,
       bank: session.bank,
       placeName: session.placeName,
+      intensity: session.intensity ?? null,
       lateCancel: session.id === "demo-soon",
     })),
   };

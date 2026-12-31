@@ -1,8 +1,10 @@
 const tg = window.Telegram?.WebApp;
 const params = new URLSearchParams(location.search);
 const demo = params.get("demo") === "1";
-const forcedTheme = params.get("theme");
-const startScreen = params.get("screen") || "home";
+const requestedScreen = params.get("screen") || "home";
+const startScreen = ["home", "week", "schedule", "subscription", "payment"].includes(requestedScreen)
+  ? requestedScreen
+  : "home";
 const demoRegistered = params.get("registered") !== "0";
 
 const DIRECTION_COLORS = {
@@ -22,7 +24,6 @@ const state = {
   schedule: null,
   subscription: null,
   payment: null,
-  settings: null,
   bank: "all",
   direction: "all",
   selectedDay: "",
@@ -39,7 +40,6 @@ const titles = {
   schedule: "розклад",
   subscription: "абонемент",
   payment: "оплата",
-  settings: "налаштування",
   register: "реєстрація",
 };
 
@@ -54,17 +54,13 @@ function haptic(kind = "light") {
 }
 
 function applyTheme() {
-  const scheme =
-    forcedTheme ||
-    tg?.colorScheme ||
-    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const dark = scheme === "dark";
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  const bg = dark ? "#24140E" : "#FFF1EA";
+  const bg = "#FFF1EA";
+  document.documentElement.style.setProperty("color-scheme", "light");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   try {
     tg?.setHeaderColor?.(bg);
     tg?.setBackgroundColor?.(bg);
+    tg?.setBottomBarColor?.(bg);
   } catch {
     /* older clients */
   }
@@ -165,6 +161,15 @@ function formatLabel(format) {
   return "студія · разово";
 }
 
+function intensityDots(value) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 3) return "";
+  const dots = [1, 2, 3]
+    .map((step) => `<i class="dot${step <= n ? " is-on" : ""}" aria-hidden="true"></i>`)
+    .join("");
+  return `<span class="intensity" role="img" aria-label="Складність ${n} з 3">${dots}</span>`;
+}
+
 function firstName() {
   const full = state.me?.student?.displayName || state.me?.telegram?.firstName || "";
   return String(full).trim().split(/\s+/)[0] || "";
@@ -223,17 +228,7 @@ function renderHeader() {
   const home = state.screen === "home" || !state.me?.registered;
   if (home) {
     top.innerHTML = `
-      <div class="top__left"><img class="logo" src="/app/logo.png" width="36" height="36" alt="mozok.tilo.ruh" /></div>
-      <div class="top__right">
-        ${
-          state.me?.registered
-            ? `<button class="icon-btn" id="open-settings" type="button" aria-label="Налаштування">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-              </button>`
-            : ""
-        }
-      </div>`;
-    document.getElementById("open-settings")?.addEventListener("click", () => go("settings"));
+      <div class="top__left"><img class="logo" src="/app/logo.png" width="36" height="36" alt="mozok.tilo.ruh" /></div>`;
     return;
   }
   top.innerHTML = `
@@ -287,36 +282,43 @@ function render() {
   if (state.screen === "schedule") root.innerHTML = renderSchedule();
   if (state.screen === "subscription") root.innerHTML = renderSubscription();
   if (state.screen === "payment") root.innerHTML = renderPayment();
-  if (state.screen === "settings") root.innerHTML = renderSettings();
   bindScreen();
 }
 
 function renderHome() {
   const count = Number(state.home?.upcomingCount || state.week?.bookings?.length || 0);
   const name = firstName();
+  const rules = state.home?.rulesUrl || "https://mozok-tilo-ruh.kyiv.ua/";
+  const privacy = state.home?.privacyUrl || "https://mozok-tilo-ruh.kyiv.ua/privacy";
   return `
     <section class="home">
-      <h1 class="hello">Привіт, ${name || "друже"}</h1>
-      <div class="tiles">
-        <button class="tile" data-go="subscription" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M4 10h16"/></svg>
-          <span>Абонемент</span>
-        </button>
-        <button class="tile" data-go="week" type="button">
-          ${count ? `<i class="badge">${count}</i>` : ""}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
-          <span>Мої практики</span>
-        </button>
-        <button class="tile" data-go="schedule" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-          <span>Розклад</span>
-        </button>
-        <button class="tile" data-go="payment" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M3 11h18"/></svg>
-          <span>Оплата</span>
-        </button>
+      <div class="home__body">
+        <h1 class="hello">Привіт, ${name || "друже"}</h1>
+        <div class="tiles">
+          <button class="tile" data-go="subscription" type="button">
+            <svg data-icon="pass" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h11A2.5 2.5 0 0 1 20 8.5V10a2 2 0 0 0 0 4v1.5A2.5 2.5 0 0 1 17.5 18h-11A2.5 2.5 0 0 1 4 15.5V14a2 2 0 0 0 0-4V8.5z"/><path d="M12 8v8"/></svg>
+            <span>Абонемент</span>
+          </button>
+          <button class="tile" data-go="week" type="button">
+            ${count ? `<i class="badge">${count}</i>` : ""}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+            <span>Мої практики</span>
+          </button>
+          <button class="tile" data-go="schedule" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+            <span>Розклад</span>
+          </button>
+          <button class="tile" data-go="payment" type="button">
+            <svg data-icon="wallet" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H15"/><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M16 13h5v3h-5a1.5 1.5 0 0 1 0-3z"/><path d="M8 12.2h3.4M8 14.4h3.4M9.7 11.2v4.4"/></svg>
+            <span>Оплата</span>
+          </button>
+        </div>
+        <button class="book-pill" data-go="schedule" type="button">Записатися на практику</button>
       </div>
-      <button class="book-pill" data-go="schedule" type="button">Записатися на практику</button>
+      <footer class="home-foot">
+        <a href="${rules}">Правила</a>
+        <a href="${privacy}">Приватність</a>
+      </footer>
     </section>`;
 }
 
@@ -420,7 +422,7 @@ function renderSchedule() {
                   <button class="practice" data-book="${row.id}" type="button" ${disabled ? "disabled" : ""} style="--dir:${color}">
                     <i class="bar" aria-hidden="true"></i>
                     <span>
-                      <p class="practice__time">${start} – ${end} <span class="practice__place">${row.placeName || ""}</span></p>
+                      <p class="practice__time">${start} – ${end} ${intensityDots(row.intensity)} <span class="practice__place">${row.placeName || ""}</span></p>
                       <p class="practice__name">${row.directionName}</p>
                       <p class="practice__teacher">${row.teacherName || "педагогиня студії"}</p>
                       <p class="practice__meta">${spotsLabel(row.free)}${row.onlineAllowed ? " · онлайн" : ""}${row.alreadyBooked ? " · ти вже в списку" : ""}</p>
@@ -447,7 +449,7 @@ function renderWeek() {
     .map((row) => {
       const when = kyivParts(row.startsAt);
       return `<article class="card">
-        <p class="when">${when.weekday} ${when.day} · ${when.time}</p>
+        <p class="when">${when.weekday} ${when.day} · ${when.time} ${intensityDots(row.intensity)}</p>
         <h2>${row.title}</h2>
         <p class="meta">${formatLabel(row.format)}</p>
         <button class="btn btn--ghost" data-cancel="${row.sessionId}" data-late="${row.lateCancel ? "1" : "0"}" type="button">скасувати</button>
@@ -471,21 +473,6 @@ function renderPayment() {
   const prices = state.payment?.prices || [];
   return `<section class="quote"><h2>оплата скоро</h2><p class="body">${state.payment?.message || "оплата скоро. поки що можна оплатити в студії."}</p></section>
     <section>${prices.map((row) => `<div class="price-row"><span>${row.label}</span><strong>${row.amount}</strong></div>`).join("")}</section>`;
-}
-
-function renderSettings() {
-  const settings = state.settings?.settings || { weeklyRequest: true, quietMode: false };
-  const rules = state.home?.rulesUrl || "https://mozok-tilo-ruh.kyiv.ua/";
-  const privacy = state.home?.privacyUrl || "https://mozok-tilo-ruh.kyiv.ua/privacy";
-  return `
-    <button class="toggle ${settings.weeklyRequest ? "is-on" : ""}" data-toggle="weeklyRequest" type="button" aria-pressed="${settings.weeklyRequest}">
-      <span>недільний запит</span><span class="toggle__state">${settings.weeklyRequest ? "увімкнено" : "вимкнено"}</span>
-    </button>
-    <button class="toggle ${settings.quietMode ? "is-on" : ""}" data-toggle="quietMode" type="button" aria-pressed="${settings.quietMode}">
-      <span>тихий режим</span><span class="toggle__state">${settings.quietMode ? "увімкнено" : "вимкнено"}</span>
-    </button>
-    <a class="settings-link" href="${rules}">Правила</a>
-    <a class="settings-link" href="${privacy}">Приватність</a>`;
 }
 
 function bindRegister() {
@@ -585,9 +572,6 @@ function bindScreen() {
   document.querySelectorAll("[data-cancel]").forEach((button) => {
     button.addEventListener("click", () => cancelBooking(button.dataset.cancel, button.dataset.late === "1"));
   });
-  document.querySelectorAll("[data-toggle]").forEach((button) => {
-    button.addEventListener("click", () => toggleSetting(button.dataset.toggle));
-  });
 }
 
 function openFormatSheet(sessionId) {
@@ -598,7 +582,7 @@ function openFormatSheet(sessionId) {
   state.sheet = { step: "format", sessionId };
   openSheet(`
     <h2 id="sheet-title">${session.directionName}</h2>
-    <p class="when">${when.weekday} ${when.day} · ${when.time}</p>
+    <p class="when">${when.weekday} ${when.day} · ${when.time} ${intensityDots(session.intensity)}</p>
     <div class="stack">
       ${(session.formats || []).map((format) => `<button class="btn" data-format="${format}" type="button">${labels[format] || format}</button>`).join("")}
       <button class="btn btn--ghost" id="sheet-close" type="button">закрити</button>
@@ -617,7 +601,7 @@ function openConfirmSheet(sessionId, format) {
   openSheet(`
     <h2 id="sheet-title">підтвердити запис</h2>
     <p class="body">${session.directionName}</p>
-    <p class="when">${when.weekday} ${when.day} · ${when.time}</p>
+    <p class="when">${when.weekday} ${when.day} · ${when.time} ${intensityDots(session.intensity)}</p>
     <p class="meta">${formatLabel(format)} · ${spotsLabel(session.free)}</p>
     <button class="btn" id="confirm-book" type="button">так, записатися</button>
     <button class="btn btn--ghost" id="sheet-close" type="button">назад до формату</button>`);
@@ -672,17 +656,6 @@ async function sendCancel(sessionId, confirmLate) {
   render();
 }
 
-async function toggleSetting(key) {
-  const current = state.settings?.settings || {};
-  const next = { ...current, [key]: !current[key] };
-  const res = await api("/api/app/settings", {
-    method: "PUT",
-    body: JSON.stringify({ weeklyRequest: next.weeklyRequest, quietMode: next.quietMode }),
-  });
-  if (res.status === 200) state.settings = res.json;
-  render();
-}
-
 async function loadHome() {
   const res = await api("/api/app/home");
   if (res.status === 200) state.home = res.json;
@@ -716,11 +689,6 @@ async function go(screen) {
   if (screen === "payment") {
     const res = await api("/api/app/payment");
     if (res.status === 200) state.payment = res.json;
-  }
-  if (screen === "settings") {
-    const res = await api("/api/app/settings");
-    if (res.status === 200) state.settings = res.json;
-    await loadHome();
   }
   setBack(screen !== "home", () => go("home"));
   render();
@@ -785,6 +753,4 @@ document.addEventListener("keydown", (event) => {
     first.focus();
   }
 });
-tg?.onEvent?.("themeChanged", applyTheme);
-
 boot();

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import express from "express";
 import { DateTime } from "luxon";
@@ -61,6 +62,7 @@ function seedCatalog(db, { flagOn = false, testers = ["111"] } = {}) {
     name: "Дбайливий flow",
     duration_minutes: 60,
     online_allowed: false,
+    intensity: 1,
   });
   db.tables.lesson_types.push({
     id: "lt-stretch",
@@ -68,6 +70,7 @@ function seedCatalog(db, { flagOn = false, testers = ["111"] } = {}) {
     name: "Стретчинг",
     duration_minutes: 60,
     online_allowed: true,
+    intensity: 1,
   });
   db.tables.crm_schedule_slots.push({
     id: "slot-mon-flow",
@@ -150,6 +153,31 @@ describe("CRM Mini App static path", () => {
     assert.equal(isPublicStaticPath("/app/logo.png"), true);
     assert.equal(isPublicStaticPath("/.env"), false);
     assert.equal(isPublicStaticPath("/server.js"), false);
+  });
+
+  it("keeps the Mini App light-only, without a Settings screen, and with distinct pass/wallet icons", () => {
+    const html = readFileSync(new URL("./app/index.html", import.meta.url), "utf8");
+    const js = readFileSync(new URL("./app/app.js", import.meta.url), "utf8");
+    const css = readFileSync(new URL("./app/styles.css", import.meta.url), "utf8");
+    assert.match(html, /color-scheme" content="light"/);
+    assert.doesNotMatch(html, /data-screen="settings"/);
+    assert.doesNotMatch(js, /open-settings|renderSettings|go\("settings"\)|screen === "settings"/);
+    assert.doesNotMatch(js, /themeParams|colorScheme|prefers-color-scheme|forcedTheme/);
+    assert.match(js, /setHeaderColor/);
+    assert.match(js, /setBackgroundColor/);
+    assert.match(js, /setBottomBarColor/);
+    assert.match(js, /home-foot/);
+    assert.match(js, /Правила/);
+    assert.match(js, /Приватність/);
+    assert.match(js, /data-icon="pass"/);
+    assert.match(js, /data-icon="wallet"/);
+    assert.match(js, /Складність \$\{/);
+    assert.match(js, /intensityDots/);
+    assert.match(html, /data-icon="pass"/);
+    assert.match(html, /data-icon="wallet"/);
+    assert.doesNotMatch(css, /data-theme="dark"|prefers-color-scheme/);
+    assert.match(css, /#fff1ea/i);
+    assert.match(css, /#351d13/i);
   });
 });
 
@@ -308,6 +336,7 @@ describe("CRM Mini App registration and student data", () => {
         const session = schedule.json.sessions.find((row) => row.directionSlug === "gentle_flow");
         assert.ok(session);
         assert.equal(session.bank, "right");
+        assert.equal(session.intensity, 1);
         assert.ok(session.formats.includes("single"));
         assert.equal(session.formats.includes("online"), false);
 
@@ -324,6 +353,7 @@ describe("CRM Mini App registration and student data", () => {
         assert.equal(week.status, 200);
         assert.equal(week.json.bookings.length, 1);
         assert.equal(week.json.bookings[0].sessionId, session.id);
+        assert.equal(week.json.bookings[0].intensity, 1);
 
         const otherWeek = await api(base, "/api/app/week", { initData: initDataFor(stranger) });
         assert.equal(otherWeek.json.bookings.length, 0);
@@ -426,6 +456,7 @@ describe("CRM Mini App registration and student data", () => {
         assert.equal(home.status, 200);
         assert.equal(typeof home.json.upcomingCount, "number");
         assert.match(home.json.privacyUrl, /\/privacy$/);
+        assert.match(home.json.rulesUrl, /^https:\/\/mozok-tilo-ruh\.kyiv\.ua\/?$/);
         assert.equal(home.json.banner, undefined);
 
         const saved = await api(base, "/api/app/settings", {
@@ -455,6 +486,9 @@ describe("CRM Mini App demo mode", () => {
         assert.ok(Array.isArray(week.json.bookings));
         const schedule = await api(base, "/api/app/schedule?demo=1");
         assert.ok(schedule.json.sessions.length >= 1);
+        assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "contemporary")?.intensity, 3);
+        assert.equal(schedule.json.sessions.find((row) => row.directionSlug === "gentle_flow")?.intensity, 1);
+        assert.equal(week.json.bookings.find((row) => row.title === "Стретчинг")?.intensity, 1);
       },
     );
   });
