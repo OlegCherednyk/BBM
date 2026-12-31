@@ -2193,11 +2193,16 @@ function renderLessonTypesPanel() {
 }
 
 function priceKindLabel(row) {
-  return row.price_kind === "single" ? "Разове" : "Абонемент";
+  if (row.price_kind === "single") return "Разове";
+  if (row.price_kind === "online") return "Онлайн";
+  return "Абонемент";
 }
 
 function priceVisitsLabel(row) {
-  return row.price_kind === "single" ? "1 заняття" : `${row.visits_count} у пакеті`;
+  if (row.price_kind === "single") return "1 заняття";
+  if (row.price_kind === "online") return "1 онлайн-практика";
+  if (row.visits_count == null || row.visits_count === "") return "безліміт";
+  return `${row.visits_count} у пакеті`;
 }
 
 function renderPriceItemCard(row) {

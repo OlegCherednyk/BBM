@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
+import { pickPublicPrices } from "./public-prices.js";
 import { getSupabaseConfig } from "./runtime-supabase-config.js";
 
 /* ── SCROLL-TO-TOP ── */
@@ -227,15 +228,6 @@ function formatUah(amount) {
   return new Intl.NumberFormat("uk-UA").format(amount);
 }
 
-function lessonKey(lessonType) {
-  const slug = String(lessonType?.slug || "").toLowerCase();
-  if (slug) return slug;
-  const name = String(lessonType?.name || "").toLowerCase();
-  if (name.includes("тренаж")) return "training";
-  if (name.includes("сучас")) return "contemporary";
-  return "";
-}
-
 async function loadPricesFromSupabase() {
   if (!supabase) return false;
 
@@ -249,16 +241,8 @@ async function loadPricesFromSupabase() {
       return { ok: false, value: false };
     }
 
-    const byKey = {};
-    for (const row of data || []) {
-      const key = lessonKey(row.lesson_types);
-      if (!key) continue;
-      if (!byKey[key]) byKey[key] = {};
-      if (row.price_kind === "single") byKey[key].single = row.amount_uah;
-      if (row.price_kind === "abon" && Number(row.visits_count) === 8) byKey[key].abon8 = row.amount_uah;
-    }
-
-    if (!Object.keys(byKey).length) return { ok: false, value: false };
+    const next = pickPublicPrices(data || []);
+    if (!Object.values(next).some((amount) => Number.isFinite(amount))) return { ok: false, value: false };
 
     const setText = (id, amount) => {
       if (!Number.isFinite(amount)) return;
@@ -266,10 +250,13 @@ async function loadPricesFromSupabase() {
       if (el) el.textContent = formatUah(amount);
     };
 
-    setText("priceTrainingSingle", byKey.training?.single);
-    setText("priceTrainingAbon", byKey.training?.abon8);
-    setText("priceContemporarySingle", byKey.contemporary?.single);
-    setText("priceContemporaryAbon", byKey.contemporary?.abon8);
+    setText("priceTrainingSingle", next.singleHour);
+    setText("priceContemporarySingle", next.contemporary);
+    setText("priceOnline", next.online);
+    setText("priceAbon4", next.abon4);
+    setText("priceAbon8", next.abon8);
+    setText("priceAbon12", next.abon12);
+    setText("priceUnlimited", next.unlimited);
     return { ok: true, value: true };
   });
 
