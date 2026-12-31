@@ -18,6 +18,8 @@ import {
 import { parsePlaceRiverBank, runDailyTeacherDigests, runWeeklyTeacherStatsDigests, runMonthlyTeacherStatsDigests, teacherMatchesBank, getCompletedWeekRangeKyiv } from "./admin-notifications.js";
 import { createRequireAdmin } from "./admin-auth.js";
 import { mountPublicStatic } from "./public-static.js";
+import { registerCrmStudentBot } from "./crm-student-bot.js";
+import { startCrmStudentCron } from "./crm-weekly-prompt.js";
 import { applyVisitDiscount, discountForStudent, normalizeDiscount } from "./lesson-discount.js";
 import {
   handleWayforpayNotification,
@@ -5222,6 +5224,12 @@ if (bot) {
     return next();
   });
 
+  registerCrmStudentBot(bot, {
+    supabase: supabaseAdmin,
+    env: process.env,
+    siteUrl: wayforpaySiteUrl(),
+  });
+
   bot.on("callback_query", async (ctx) => {
     try {
       const data = String(ctx.callbackQuery?.data || "");
@@ -5423,6 +5431,7 @@ if (bot) {
           console.error("Telegram chat discovery tick:", e?.description || e?.message || e)
         );
       }, SCHEDULER_TICK_MS);
+      startCrmStudentCron({ supabase: supabaseAdmin, bot, env: process.env });
       if (supabaseAdmin) {
         console.log("[lesson-vote-scheduler] init status=ok (supabase=connected, tick_interval_ms=60000)");
         voteHydrationPromise.catch((e) => console.error("hydrateOpenLessonVotesFromDb:", e));

@@ -23,12 +23,15 @@ describe("isCrmV2Enabled", () => {
   });
 });
 
-describe("production wiring stays off", () => {
-  it("does not import CRM v2 booking flow from the live server or bot entry", () => {
+describe("production wiring stays flag-gated", () => {
+  it("registers the student bot behind the CRM flag and leaves current visit accounting untouched", () => {
     const serverJs = readFileSync(new URL("./server.js", import.meta.url), "utf8");
     const studentsApi = readFileSync(new URL("./students-api.js", import.meta.url), "utf8");
-    assert.equal(serverJs.includes("crm-rules.js"), false);
-    assert.equal(serverJs.includes("crm-feature-flag.js"), false);
+    const studentBot = readFileSync(new URL("./crm-student-bot.js", import.meta.url), "utf8");
+    assert.equal(serverJs.includes("registerCrmStudentBot"), true);
+    assert.equal(serverJs.includes("startCrmStudentCron"), true);
+    assert.equal(studentBot.includes("readCrmFlag"), true);
     assert.equal(studentsApi.includes("crm-rules.js"), false);
+    assert.equal(studentsApi.includes("crm-booking.js"), false);
   });
 });
