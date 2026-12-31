@@ -7,7 +7,13 @@ import {
   isTeacherTelegramUser,
 } from "./crm-testers.js";
 
-export const APP_MENU_BUTTON_TEXT = "📱 Відкрити застосунок";
+export const APP_MENU_BUTTON_TEXT = "ЗАСТОСУНОК";
+export const APP_MENU_BUTTON_ALIASES = [
+  APP_MENU_BUTTON_TEXT,
+  "Застосунок",
+  "📱 Відкрити застосунок",
+  "Відкрити застосунок",
+];
 export const STUDENT_BOT_COMMANDS = [
   { command: "start", description: "Почати" },
   { command: "app", description: "Застосунок" },
@@ -63,15 +69,15 @@ function logTelegramError(method, chatId, error) {
 export async function applyStudentMenuButton(telegram, { chatId, enabled, siteUrl }) {
   if (!telegram?.setChatMenuButton || chatId == null) return;
   const key = String(chatId);
-  const next = enabled ? "web_app" : "default";
+  const next = enabled ? `web_app:${APP_MENU_BUTTON_TEXT}` : "default";
   if (appliedMenu.get(key) === next) return;
   const menuButton = enabled
     ? {
         type: "web_app",
-        text: "Застосунок",
+        text: APP_MENU_BUTTON_TEXT,
         web_app: { url: studentAppUrl(siteUrl) },
       }
-    : { type: "default" };
+    : { type: "commands" };
   try {
     await telegram.setChatMenuButton({ chatId, menuButton });
     appliedMenu.set(key, next);
@@ -100,9 +106,47 @@ export async function applyStudentBotCommands(telegram, { chatId, enabled }) {
   }
 }
 
+export async function applyDefaultMenuButton(telegram, { siteUrl } = {}) {
+  if (!telegram?.setChatMenuButton) return;
+  try {
+    await telegram.setChatMenuButton({
+      menuButton: {
+        type: "web_app",
+        text: APP_MENU_BUTTON_TEXT,
+        web_app: { url: studentAppUrl(siteUrl) },
+      },
+    });
+  } catch (error) {
+    logTelegramError("setChatMenuButton", "default", error);
+  }
+}
+
 export async function ensureStudentChatUi(telegram, { chatId, enabled, siteUrl }) {
   await applyStudentMenuButton(telegram, { chatId, enabled, siteUrl });
   await applyStudentBotCommands(telegram, { chatId, enabled });
+}
+
+export async function refreshStudentMenuButtons({ supabase, telegram, env = process.env, siteUrl } = {}) {
+  await applyDefaultMenuButton(telegram, { siteUrl });
+  if (!supabase || !telegram) return { updated: 0 };
+  const { data } = await supabase.from("students").select("telegram_user_id, telegram_username");
+  let updated = 0;
+  for (const student of data || []) {
+    if (!student?.telegram_user_id) continue;
+    const user = {
+      id: student.telegram_user_id,
+      username: student.telegram_username || "",
+    };
+    const enabled = await isStudentAppEnabled({ supabase, env, user });
+    if (!enabled) continue;
+    await applyStudentMenuButton(telegram, {
+      chatId: student.telegram_user_id,
+      enabled: true,
+      siteUrl,
+    });
+    updated += 1;
+  }
+  return { updated };
 }
 
 export async function isStudentAppEnabled({ supabase, env = process.env, user } = {}) {

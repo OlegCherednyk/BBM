@@ -24,6 +24,10 @@ const MENU_ALIASES = {
   [MENU.settings]: "settings",
   "Налаштування": "settings",
   "Написати педагогиням": "removed_teachers",
+  ЗАСТОСУНОК: "app",
+  Застосунок: "app",
+  "📱 Відкрити застосунок": "app",
+  "Відкрити застосунок": "app",
 };
 
 const DAY_SHORT = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
@@ -278,7 +282,7 @@ export function weeklyPromptKeyboard(siteUrl, launch = {}) {
     keyboard: [
       [
         {
-          text: "📱 Відкрити застосунок",
+          text: "ЗАСТОСУНОК",
           web_app: { url: url.toString() },
         },
       ],
