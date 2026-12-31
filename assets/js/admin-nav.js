@@ -34,6 +34,7 @@ export const ADMIN_NAV_GROUPS = [
     pages: [
       { id: "places", href: "places.html", label: "Місця" },
       { id: "prices", href: "prices.html", label: "Ціни" },
+      { id: "lesson-types", href: "lesson-types.html", label: "Типи занять" },
     ],
   },
 ];

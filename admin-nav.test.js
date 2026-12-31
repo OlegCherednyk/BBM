@@ -23,7 +23,7 @@ describe("grouped admin nav", () => {
   it("paints the bar before the Supabase bundle and reuses a cached allowlist check", () => {
     assert.match(boot, /mountAdminNav/);
     assert.match(boot, /setVisible\(true\)/);
-    assert.match(adminJs, /supabase-js@2\.49\.1\?bundle/);
+    assert.match(adminJs, /getAdminSupabase/);
     assert.equal(adminJs.includes("mountAdminNav"), false);
     assert.match(adminJs, /bbm:admin-ok:v1/);
     assert.match(prices, /admin-nav-boot\.js/);

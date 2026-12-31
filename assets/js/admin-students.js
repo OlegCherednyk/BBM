@@ -1,6 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1?bundle";
-import { getSupabaseConfig } from "./runtime-supabase-config.js";
-import { adminFetch } from "./admin-api.js";
+import { adminFetch, getAdminSupabase } from "./admin-api.js";
 import { buildSubscriptionPatchBody, resolveUsedVisitsForPatch } from "../../subscription-utils.js";
 
 function el(id) {
@@ -668,14 +666,13 @@ export async function setupStudentsAdmin() {
 
   listEl?.classList.add("admin-students-list");
 
-  const { url, anonKey } = await getSupabaseConfig();
-  if (!url || !anonKey) {
+  const supabase = await getAdminSupabase();
+  if (!supabase) {
     showStudentsLocalError(
       "Немає PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY з сервера (.env). Перезапустіть node server.js.",
     );
     return;
   }
-  const supabase = createClient(url, anonKey);
 
   async function loadLessonTypeOptions() {
     const select = el("subscriptionLessonType");
@@ -888,7 +885,10 @@ export async function setupStudentsAdmin() {
     const title = el("studentDetailTitle");
     if (title) title.textContent = "Завантаження…";
     try {
-      const json = await fetchJson(`/api/admin/students/${encodeURIComponent(id)}`);
+      const [json] = await Promise.all([
+        fetchJson(`/api/admin/students/${encodeURIComponent(id)}`),
+        loadLessonTypeOptions(),
+      ]);
       const st = json.student;
       if (title) title.textContent = formatStudentListLabel(st) || "Учень";
       el("studentDetailId").value = st.id;
@@ -903,7 +903,6 @@ export async function setupStudentsAdmin() {
         mountStudentSubscriptionCards(subsEl, json.subscriptions || [], st.id, json.visits || []);
       }
 
-      await loadLessonTypeOptions();
       el("subscriptionTotalVisits").value = "";
       el("subscriptionAmount").value = "";
       el("subscriptionValidUntil").value = "";
