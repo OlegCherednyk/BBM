@@ -200,8 +200,14 @@ describe("CRM Mini App static path", () => {
     assert.match(js, /price-best-tag/);
     assert.match(js, /\/ практика/);
     assert.match(js, /price-pack__buycol/);
+    assert.match(js, /<button type="button" class="price-pack/);
+    assert.match(js, /aria-label="Купити:/);
+    assert.match(js, /<span class="price-buy">Купити<\/span>/);
+    assert.doesNotMatch(js, /<button class="price-buy"/);
     assert.doesNotMatch(js, /price-buy--best/);
     assert.match(js, /function startPurchase\(/);
+    assert.match(css, /\.price-pack \{[^}]*cursor:\s*pointer/s);
+    assert.match(css, /\.price-pack:active/);
     assert.match(css, /\.price-buy \{[^}]*height:\s*32px/s);
     assert.match(css, /\.price-buy \{[^}]*width:\s*100%/s);
     assert.match(css, /\.price-buy \{[^}]*border-radius:\s*4px/s);

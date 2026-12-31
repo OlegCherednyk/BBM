@@ -536,19 +536,18 @@ function formatUah(amount) {
   return `${Number(amount).toLocaleString("uk-UA")} грн`;
 }
 
-function priceBuyButton(row) {
-  return `<button class="price-buy" type="button" data-buy="${row.id}">Купити</button>`;
-}
-
 function renderPriceOffer(row, detail) {
-  return `<li class="price-pack${row.bestValue ? " is-best" : ""}">
-    ${row.bestValue ? `<span class="price-best-tag">Найвигідніше</span>` : ""}
-    <p class="price-pack__title">${row.title}</p>
-    <div class="price-pack__meta">${detail}</div>
-    <div class="price-pack__buycol">
-      <strong>${formatUah(row.amount)}</strong>
-      ${priceBuyButton(row)}
-    </div>
+  const price = formatUah(row.amount);
+  return `<li>
+    <button type="button" class="price-pack${row.bestValue ? " is-best" : ""}" data-buy="${row.id}" aria-label="Купити: ${row.title}, ${price}">
+      ${row.bestValue ? `<span class="price-best-tag">Найвигідніше</span>` : ""}
+      <span class="price-pack__title">${row.title}</span>
+      <span class="price-pack__meta">${detail}</span>
+      <span class="price-pack__buycol">
+        <strong>${price}</strong>
+        <span class="price-buy">Купити</span>
+      </span>
+    </button>
   </li>`;
 }
 
