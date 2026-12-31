@@ -24,8 +24,11 @@ update public.lesson_types set duration_minutes = 60 where slug = 'training';
 
 -- Два простори за фото — якщо вже є такий адрес, не дублюємо
 insert into public.places (name, sort_order, address, notes, river_bank)
-select 'Правий берег · Кирилівська', 10, 'вул. Кирилівська, 41, Київ', null, 'Правий берег'
-where not exists (select 1 from public.places p where p.address = 'вул. Кирилівська, 41, Київ');
+select 'Правий берег · Кирилівська', 10, 'вул. Кирилівська, 40Б, Київ', null, 'Правий берег'
+where not exists (
+  select 1 from public.places p
+  where p.address in ('вул. Кирилівська, 40Б, Київ', 'вул. Кирилівська, 40Д, Київ', 'вул. Кирилівська, 41, Київ')
+);
 
 insert into public.places (name, sort_order, address, notes, river_bank)
 select 'Лівий берег · Мішуги', 20, 'вул. Мішуги, 10, Київ', null, 'Лівий берег'
@@ -38,7 +41,7 @@ insert into public.lesson_times (place_id, lesson_type_id, day_of_week, start_ti
 select p.id, lt.id, 3, '18:30:00'
 from public.places p
 cross join public.lesson_types lt
-where p.address = 'вул. Кирилівська, 41, Київ' and lt.slug = 'contemporary'
+where p.address in ('вул. Кирилівська, 40Б, Київ', 'вул. Кирилівська, 40Д, Київ', 'вул. Кирилівська, 41, Київ') and lt.slug = 'contemporary'
 and not exists (
   select 1 from public.lesson_times x
   where x.place_id = p.id and x.lesson_type_id = lt.id and x.day_of_week = 3 and x.start_time::text like '18:30:%'
@@ -48,7 +51,7 @@ insert into public.lesson_times (place_id, lesson_type_id, day_of_week, start_ti
 select p.id, lt.id, 6, '11:00:00'
 from public.places p
 cross join public.lesson_types lt
-where p.address = 'вул. Кирилівська, 41, Київ' and lt.slug = 'contemporary'
+where p.address in ('вул. Кирилівська, 40Б, Київ', 'вул. Кирилівська, 40Д, Київ', 'вул. Кирилівська, 41, Київ') and lt.slug = 'contemporary'
 and not exists (
   select 1 from public.lesson_times x
   where x.place_id = p.id and x.lesson_type_id = lt.id and x.day_of_week = 6 and x.start_time::text like '11:00:%'
@@ -58,7 +61,7 @@ insert into public.lesson_times (place_id, lesson_type_id, day_of_week, start_ti
 select p.id, lt.id, 3, '17:30:00'
 from public.places p
 cross join public.lesson_types lt
-where p.address = 'вул. Кирилівська, 41, Київ' and lt.slug = 'training'
+where p.address in ('вул. Кирилівська, 40Б, Київ', 'вул. Кирилівська, 40Д, Київ', 'вул. Кирилівська, 41, Київ') and lt.slug = 'training'
 and not exists (
   select 1 from public.lesson_times x
   where x.place_id = p.id and x.lesson_type_id = lt.id and x.day_of_week = 3 and x.start_time::text like '17:30:%'
@@ -68,7 +71,7 @@ insert into public.lesson_times (place_id, lesson_type_id, day_of_week, start_ti
 select p.id, lt.id, 6, '10:00:00'
 from public.places p
 cross join public.lesson_types lt
-where p.address = 'вул. Кирилівська, 41, Київ' and lt.slug = 'training'
+where p.address in ('вул. Кирилівська, 40Б, Київ', 'вул. Кирилівська, 40Д, Київ', 'вул. Кирилівська, 41, Київ') and lt.slug = 'training'
 and not exists (
   select 1 from public.lesson_times x
   where x.place_id = p.id and x.lesson_type_id = lt.id and x.day_of_week = 6 and x.start_time::text like '10:00:%'
