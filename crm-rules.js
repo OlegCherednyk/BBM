@@ -6,7 +6,6 @@ export const DEFAULT_CRM_RULES = {
   subscriptionDurationDays: 28,
   freezeDaysStandard: 7,
   freezeDaysUnlimited: 12,
-  pricesEffectiveFrom: "2027-01-04",
   rightBank: { capacity: 6, minParticipants: 2 },
   leftBank: { capacity: 8, minParticipants: 3 },
 };

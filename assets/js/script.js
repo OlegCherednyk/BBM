@@ -249,16 +249,21 @@ async function loadPricesFromSupabase() {
       return { ok: false, value: false };
     }
 
-    const byKey = {};
+    const next = {};
     for (const row of data || []) {
       const key = lessonKey(row.lesson_types);
-      if (!key) continue;
-      if (!byKey[key]) byKey[key] = {};
-      if (row.price_kind === "single") byKey[key].single = row.amount_uah;
-      if (row.price_kind === "abon" && Number(row.visits_count) === 8) byKey[key].abon8 = row.amount_uah;
+      const amount = Number(row.amount_uah);
+      if (!Number.isFinite(amount)) continue;
+      if (row.price_kind === "single" && key === "training") next.singleHour = amount;
+      if (row.price_kind === "single" && key === "contemporary") next.contemporary = amount;
+      if (row.price_kind === "online") next.online = amount;
+      if (row.price_kind === "abon" && Number(row.visits_count) === 4) next.abon4 = amount;
+      if (row.price_kind === "abon" && Number(row.visits_count) === 8) next.abon8 = amount;
+      if (row.price_kind === "abon" && Number(row.visits_count) === 12) next.abon12 = amount;
+      if (row.price_kind === "abon" && (row.visits_count == null || row.visits_count === "")) next.unlimited = amount;
     }
 
-    if (!Object.keys(byKey).length) return { ok: false, value: false };
+    if (!Object.keys(next).length) return { ok: false, value: false };
 
     const setText = (id, amount) => {
       if (!Number.isFinite(amount)) return;
@@ -266,10 +271,13 @@ async function loadPricesFromSupabase() {
       if (el) el.textContent = formatUah(amount);
     };
 
-    setText("priceTrainingSingle", byKey.training?.single);
-    setText("priceTrainingAbon", byKey.training?.abon8);
-    setText("priceContemporarySingle", byKey.contemporary?.single);
-    setText("priceContemporaryAbon", byKey.contemporary?.abon8);
+    setText("priceTrainingSingle", next.singleHour);
+    setText("priceContemporarySingle", next.contemporary);
+    setText("priceOnline", next.online);
+    setText("priceAbon4", next.abon4);
+    setText("priceAbon8", next.abon8);
+    setText("priceAbon12", next.abon12);
+    setText("priceUnlimited", next.unlimited);
     return { ok: true, value: true };
   });
 

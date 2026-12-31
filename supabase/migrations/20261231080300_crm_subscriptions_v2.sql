@@ -9,7 +9,7 @@ create table if not exists public.subscription_plans (
   duration_days integer not null default 28 check (duration_days > 0),
   max_freeze_days integer not null default 7 check (max_freeze_days >= 0),
   is_unlimited boolean not null default false,
-  effective_from date not null default '2027-01-04',
+  effective_from date not null default current_date,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   constraint subscription_plans_visits_positive check (visits_count is null or visits_count > 0)
@@ -17,11 +17,18 @@ create table if not exists public.subscription_plans (
 
 insert into public.subscription_plans (slug, name, visits_count, amount_uah, duration_days, max_freeze_days, is_unlimited, effective_from)
 values
-  ('visits_4', 'Абонемент на 4 практики', 4, 2000, 28, 7, false, '2027-01-04'),
-  ('visits_8', 'Абонемент на 8 практик', 8, 3600, 28, 7, false, '2027-01-04'),
-  ('visits_12', 'Абонемент на 12 практик', 12, 4800, 28, 7, false, '2027-01-04'),
-  ('unlimited', 'Безлімітний абонемент', null, 6000, 28, 12, true, '2027-01-04')
-on conflict (slug) do nothing;
+  ('visits_4', 'Абонемент на 4 практики', 4, 2000, 28, 7, false, current_date),
+  ('visits_8', 'Абонемент на 8 практик', 8, 3600, 28, 7, false, current_date),
+  ('visits_12', 'Абонемент на 12 практик', 12, 4800, 28, 7, false, current_date),
+  ('unlimited', 'Безлімітний абонемент', null, 6000, 28, 12, true, current_date)
+on conflict (slug) do update set
+  amount_uah = excluded.amount_uah,
+  visits_count = excluded.visits_count,
+  duration_days = excluded.duration_days,
+  max_freeze_days = excluded.max_freeze_days,
+  is_unlimited = excluded.is_unlimited,
+  effective_from = excluded.effective_from,
+  is_active = true;
 
 alter table public.subscriptions add column if not exists rules_kind text not null default 'legacy';
 alter table public.subscriptions add column if not exists plan_id uuid references public.subscription_plans(id);
@@ -61,7 +68,7 @@ create unique index if not exists subscriptions_one_active_v2_idx
   on public.subscriptions(student_id)
   where status = 'active' and rules_kind = 'v2';
 
-comment on column public.subscriptions.rules_kind is 'legacy = старі правила й ціни до закінчення; v2 = абонемент на всі напрями з 2027-01-04';
+comment on column public.subscriptions.rules_kind is 'legacy = старі правила й ціни до закінчення; v2 = абонемент на всі напрями';
 comment on column public.subscriptions.starts_on is 'Для v2: дата першої відвіданої практики';
 comment on column public.subscriptions.freeze_used is 'Заморозка доступна один раз; UI бота буде пізніше';
 

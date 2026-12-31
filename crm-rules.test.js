@@ -342,6 +342,6 @@ describe("DEFAULT_CRM_RULES", () => {
     assert.equal(DEFAULT_CRM_RULES.leftBank.minParticipants, 3);
     assert.equal(DEFAULT_CRM_RULES.freezeDaysStandard, 7);
     assert.equal(DEFAULT_CRM_RULES.freezeDaysUnlimited, 12);
-    assert.equal(DEFAULT_CRM_RULES.pricesEffectiveFrom, "2027-01-04");
+    assert.equal(DEFAULT_CRM_RULES.pricesEffectiveFrom, undefined);
   });
 });

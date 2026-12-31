@@ -70,19 +70,23 @@ describe("CRM stage-1 migrations", () => {
     assert.doesNotMatch(sql, /delete from public\.lessons/i);
   });
 
-  it("does not rewrite live lesson_types duration or prices in the foundation migrations", () => {
-    const foundation = readMigrations()
-      .filter((file) => file.name.startsWith("20261231"))
+  it("puts the new public prices live without a 2027-01-04 price gate", () => {
+    const sql = readMigrations()
       .map((file) => file.sql)
       .join("\n");
-    assert.doesNotMatch(foundation, /update public\.lesson_types/i);
-    assert.doesNotMatch(foundation, /insert into public\.lesson_types/i);
-
-    const catalog = readMigrations().find((file) => file.name.startsWith("20270104"));
-    assert.ok(catalog);
-    assert.match(catalog.sql, /single_price_uah = 550/);
-    assert.match(catalog.sql, /single_price_uah = 650/);
-    assert.doesNotMatch(catalog.sql, /duration_minutes = 60/);
-    assert.doesNotMatch(catalog.sql, /duration_minutes = 90/);
+    assert.match(sql, /update public\.prices/i);
+    assert.match(sql, /amount_uah = 550/);
+    assert.match(sql, /amount_uah = 650/);
+    assert.match(sql, /2000/);
+    assert.match(sql, /3600/);
+    assert.match(sql, /4800/);
+    assert.match(sql, /6000/);
+    assert.match(sql, /'online'/);
+    assert.match(sql, /300/);
+    assert.doesNotMatch(sql, /prices_effective_from/);
+    assert.doesNotMatch(sql, /20270104/);
+    const plans = readMigrations().find((file) => file.name.includes("crm_subscriptions_v2"));
+    assert.ok(plans);
+    assert.doesNotMatch(plans.sql, /2027-01-04/);
   });
 });

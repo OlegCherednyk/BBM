@@ -121,33 +121,33 @@ and not exists (
 
 -- Ціни з поста (якщо такий самий пакет вже є — пропускаємо)
 insert into public.prices (lesson_type_id, price_kind, visits_count, amount_uah)
-select lt.id, 'single'::text, 1, 600
+select lt.id, 'single'::text, 1, 650
 from public.lesson_types lt where lt.slug = 'contemporary'
 and not exists (
   select 1 from public.prices p
-  where p.lesson_type_id = lt.id and p.price_kind = 'single' and coalesce(p.visits_count, 1) = 1 and p.amount_uah = 600
+  where p.lesson_type_id = lt.id and p.price_kind = 'single' and coalesce(p.visits_count, 1) = 1 and p.amount_uah = 650
 );
 
 insert into public.prices (lesson_type_id, price_kind, visits_count, amount_uah)
-select lt.id, 'abon'::text, 8, 3200
+select lt.id, 'abon'::text, 8, 3600
 from public.lesson_types lt where lt.slug = 'contemporary'
 and not exists (
   select 1 from public.prices p
-  where p.lesson_type_id = lt.id and p.price_kind = 'abon' and p.visits_count = 8 and p.amount_uah = 3200
+  where p.lesson_type_id = lt.id and p.price_kind = 'abon' and p.visits_count = 8 and p.amount_uah = 3600
 );
 
 insert into public.prices (lesson_type_id, price_kind, visits_count, amount_uah)
-select lt.id, 'single'::text, 1, 500
+select lt.id, 'single'::text, 1, 550
 from public.lesson_types lt where lt.slug = 'training'
 and not exists (
   select 1 from public.prices p
-  where p.lesson_type_id = lt.id and p.price_kind = 'single' and coalesce(p.visits_count, 1) = 1 and p.amount_uah = 500
+  where p.lesson_type_id = lt.id and p.price_kind = 'single' and coalesce(p.visits_count, 1) = 1 and p.amount_uah = 550
 );
 
 insert into public.prices (lesson_type_id, price_kind, visits_count, amount_uah)
-select lt.id, 'abon'::text, 8, 2600
+select lt.id, 'abon'::text, 8, 3600
 from public.lesson_types lt where lt.slug = 'training'
 and not exists (
   select 1 from public.prices p
-  where p.lesson_type_id = lt.id and p.price_kind = 'abon' and p.visits_count = 8 and p.amount_uah = 2600
+  where p.lesson_type_id = lt.id and p.price_kind = 'abon' and p.visits_count = 8 and p.amount_uah = 3600
 );

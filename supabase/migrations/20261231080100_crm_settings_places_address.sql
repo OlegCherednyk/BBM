@@ -61,7 +61,6 @@ values
   ('min_decision_morning_before', '"12:00"'::jsonb),
   ('min_decision_morning_time', '"20:00"'::jsonb),
   ('public_min_participants_label', '3'::jsonb),
-  ('prices_effective_from', '"2027-01-04"'::jsonb),
   ('chat_invite_right', '"https://t.me/+ZlGFxdtROmEzOGE6"'::jsonb),
   ('chat_invite_left', '"https://t.me/+5QlZQ8tVSPliOTgy"'::jsonb),
   ('right_bank_capacity', '6'::jsonb),
