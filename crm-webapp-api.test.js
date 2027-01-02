@@ -158,6 +158,7 @@ describe("CRM Mini App static path", () => {
     assert.equal(isPublicStaticPath("/app/"), true);
     assert.equal(isPublicStaticPath("/app/index.html"), true);
     assert.equal(isPublicStaticPath("/app/app.js"), true);
+    assert.equal(isPublicStaticPath("/app/qrcode.js"), true);
     assert.equal(isPublicStaticPath("/app/styles.css"), true);
     assert.equal(isPublicStaticPath("/app/fonts/FixelVariable.woff2"), true);
     assert.equal(isPublicStaticPath("/app/fonts/MartianMono-Variable.woff2"), true);
@@ -216,8 +217,18 @@ describe("CRM Mini App static path", () => {
     assert.match(css, /\.price-pack__buycol \{[^}]*width:\s*max-content/s);
     assert.match(css, /\.price-buy::before/);
     assert.match(css, /\.price-best-tag/);
-    assert.match(js, /Онлайн-оплата з’явиться скоро\. Зараз оплата в студії перед практикою\./);
-    assert.match(js, /Зрозуміло/);
+    assert.match(js, /банківський переказ на повну суму/);
+    assert.match(js, /paymentBanks/);
+    assert.match(js, /payment-bank/);
+    assert.match(js, /Скопіювати/);
+    assert.match(js, /payment-qr/);
+    assert.match(js, /clipboard/);
+    assert.match(js, /from "\.\/qrcode\.js"/);
+    assert.doesNotMatch(js, /openExternal\(item\.paymentUrl\)/);
+    assert.doesNotMatch(js, /Онлайн-оплата з’явиться скоро/);
+    assert.match(js, /Закрити/);
+    assert.match(css, /\.payment-banks/);
+    assert.match(css, /\.sheet__card \{[^}]*overflow:\s*auto/s);
     assert.doesNotMatch(js, /Економія/);
     assert.doesNotMatch(js, /data-go="payment"/);
     assert.match(js, /Складність \$\{/);
@@ -567,7 +578,9 @@ describe("CRM Mini App registration and student data", () => {
         assert.equal(pay.json.packages.find((row) => row.id === "abon4")?.perPractice, 500);
         assert.equal(pay.json.packages.find((row) => row.id === "abon12")?.discountPct, 27);
         assert.equal(pay.json.singles.find((row) => row.id === "single")?.amount, 550);
-        assert.match(pay.json.note, /студії/);
+        assert.match(pay.json.note, /повну суму/);
+        assert.equal(pay.json.paymentConfigured, false);
+        assert.deepEqual(pay.json.packages.find((row) => row.id === "abon4")?.paymentBanks, []);
 
         const home = await api(base, "/api/app/home", { initData: initDataFor(olena) });
         assert.equal(home.status, 200);
@@ -612,6 +625,38 @@ describe("public privacy page", () => {
     } finally {
       await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     }
+  });
+});
+
+describe("CRM Mini App package payment", () => {
+  it("returns bank links with the current full package price when recipient env is set", async () => {
+    const db = createMemoryCrmDb();
+    seedCatalog(db, { flagOn: true });
+    registeredStudent(db);
+    await withServer(
+      {
+        supabase: db,
+        botToken: BOT_TOKEN,
+        env: {
+          NODE_ENV: "test",
+          PAYMENT_RECIPIENT: "Тестовий отримувач",
+          PAYMENT_IBAN: "UA453220010000000000000000000",
+          PAYMENT_TAX_ID: "1234567890",
+        },
+        now: () => NOW,
+      },
+      async (base) => {
+        const pay = await api(base, "/api/app/payment", { initData: initDataFor(olena) });
+        assert.equal(pay.status, 200);
+        assert.equal(pay.json.paymentConfigured, true);
+        const four = pay.json.packages.find((row) => row.id === "abon4");
+        assert.equal(four.paymentAmount, 2000);
+        assert.equal(four.paymentPurpose, "Оплата: 4 практики");
+        const mono = four.paymentBanks.find((bank) => bank.id === "monobank");
+        assert.match(mono.iosUrl, /^mono:\/\/bank\.gov\.ua\/qr\//);
+        assert.match(four.paymentQrUrl, /^https:\/\/bank\.gov\.ua\/qr\//);
+      },
+    );
   });
 });
 

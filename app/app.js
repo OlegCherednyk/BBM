@@ -1,3 +1,5 @@
+import qrcode from "./qrcode.js";
+
 const tg = window.Telegram?.WebApp;
 function inTelegram() {
   const webApp = window.Telegram?.WebApp;
@@ -59,7 +61,7 @@ const LEGAL = {
       ["Запис", "Записатися можна на практику в студії, разово або онлайн, якщо напрям це дозволяє. Місце тримається після підтвердження запису. Якщо вільних місць немає, запис не створюється."],
       ["Скасування", "Скасувати запис можна в кабінеті. Якщо до початку практики більше 24 годин, місце звільняється і візит з абонемента не списується. Якщо до початку менше доби, скасування потребує підтвердження, і практика списується. Якщо заняття скасовує студія або не набирається мінімум учасників, візит не списується."],
       ["Абонемент", "Абонемент нового формату починає діяти з першого відвідування і триває 28 днів. Візит списується після відвідування або пізнього скасування. Безлімітний абонемент не зменшує залишок візитів. Заморозку можна використати один раз: до 7 днів для звичайного абонемента і до 12 днів для безліміту."],
-      ["Оплата", "Онлайн-оплата в кабінеті ще готується. Поки що можна оплатити в студії. Актуальні суми видно на екрані оплати."],
+      ["Оплата", "У кабінеті можна відкрити банківський переказ на повну суму пакета. Після оплати педагогиня підтвердить платіж. Абонемент сам не активується."],
     ],
   },
   privacy: {
@@ -556,14 +558,100 @@ function findPriceItem(packageId) {
   return [...(catalog.singles || []), ...(catalog.packages || [])].find((row) => row.id === packageId) || null;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function paymentPlatform() {
+  const platform = String(tg?.platform || "").toLowerCase();
+  if (platform === "ios") return "ios";
+  if (platform.startsWith("android")) return "android";
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent || "")) return "ios";
+  if (/Android/i.test(navigator.userAgent || "")) return "android";
+  return "web";
+}
+
+function paymentQrSvg(url) {
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+
+function paymentCopyRow(label, value, key) {
+  return `<div class="payment-copy">
+    <div>
+      <span>${escapeHtml(label)}</span>
+      <strong>${escapeHtml(value)}</strong>
+    </div>
+    <button type="button" class="payment-copy__btn" data-copy="${escapeHtml(value)}" data-copy-key="${key}">Скопіювати</button>
+  </div>`;
+}
+
+async function copyPaymentValue(button) {
+  const value = button.getAttribute("data-copy") || "";
+  try {
+    await navigator.clipboard.writeText(value);
+    button.textContent = "Скопійовано";
+  } catch {
+    button.textContent = "Не вдалося";
+  }
+}
+
 function startPurchase(packageId) {
   const item = findPriceItem(packageId);
   if (!item) return;
+  const amount = item.paymentAmount ?? item.amount;
+  const purpose = item.paymentPurpose || `Оплата: ${item.title}`;
+  const canPay = Boolean(item.paymentUrl && item.paymentIban);
+  const platform = paymentPlatform();
+  const banks = (item.paymentBanks || [])
+    .map((bank) => {
+      const href = platform === "android" ? bank.androidUrl : platform === "ios" ? bank.iosUrl : "";
+      if (href) {
+        return `<a class="payment-bank" href="${escapeHtml(href)}">${escapeHtml(bank.name)}</a>`;
+      }
+      return `<button type="button" class="payment-bank" data-bank-fallback="${escapeHtml(bank.name)}">${escapeHtml(bank.name)}</button>`;
+    })
+    .join("");
   openSheet(`
-    <h2 id="sheet-title">${item.title}</h2>
-    <p class="purchase-sheet__price">${formatUah(item.amount)}</p>
-    <p class="body">Онлайн-оплата з’явиться скоро. Зараз оплата в студії перед практикою.</p>
-    <button class="btn" id="sheet-close" type="button">Зрозуміло</button>`);
+    <h2 id="sheet-title">${escapeHtml(item.title)}</h2>
+    <p class="purchase-sheet__price">${formatUah(amount)}</p>
+    <p class="purchase-sheet__purpose">${escapeHtml(purpose)}</p>
+    <p class="body">${
+      canPay
+        ? "Це банківський переказ на повну суму пакета. Після оплати педагогиня підтвердить платіж. Абонемент сам не активується."
+        : "Реквізити для переказу ще не підключені. Поки що можна оплатити в студії перед практикою."
+    }</p>
+    ${
+      canPay
+        ? `<section class="payment-banks" aria-label="Банки">
+            <p class="payment-lead">Оберіть банк, щоб відкрити переказ із уже заповненими реквізитами.</p>
+            <div class="payment-banks__grid">${banks}</div>
+          </section>
+          <figure class="payment-qr" id="payment-qr">${paymentQrSvg(item.paymentQrUrl || item.paymentUrl)}<figcaption>QR можна відсканувати з іншого телефона.</figcaption></figure>
+          <section class="payment-details" aria-label="Реквізити">
+            ${paymentCopyRow("Отримувач", item.paymentRecipient, "recipient")}
+            ${paymentCopyRow("IBAN", item.paymentIban, "iban")}
+            ${paymentCopyRow("ЄДРПОУ / РНОКПП", item.paymentTaxId, "tax")}
+            ${paymentCopyRow("Сума", String(amount), "amount")}
+            ${paymentCopyRow("Призначення", purpose, "purpose")}
+          </section>`
+        : ""
+    }
+    <button class="btn btn--ghost" id="sheet-close" type="button">Закрити</button>`);
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", () => copyPaymentValue(button));
+  });
+  document.querySelectorAll("[data-bank-fallback]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelector(".payment-details")?.scrollIntoView({ block: "nearest" });
+    });
+  });
   document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
 }
 
