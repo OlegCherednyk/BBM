@@ -59,7 +59,7 @@ const LEGAL = {
       ["Запис", "Записатися можна на практику в студії, разово або онлайн, якщо напрям це дозволяє. Місце тримається після підтвердження запису. Якщо вільних місць немає, запис не створюється."],
       ["Скасування", "Скасувати запис можна в кабінеті. Якщо до початку практики більше 24 годин, місце звільняється і візит з абонемента не списується. Якщо до початку менше доби, скасування потребує підтвердження, і практика списується. Якщо заняття скасовує студія або не набирається мінімум учасників, візит не списується."],
       ["Абонемент", "Абонемент нового формату починає діяти з першого відвідування і триває 28 днів. Візит списується після відвідування або пізнього скасування. Безлімітний абонемент не зменшує залишок візитів. Заморозку можна використати один раз: до 7 днів для звичайного абонемента і до 12 днів для безліміту."],
-      ["Оплата", "Онлайн-оплата в кабінеті ще готується. Поки що можна оплатити в студії. Актуальні суми видно на екрані оплати."],
+      ["Оплата", "У кабінеті можна відкрити банківський переказ на повну суму пакета. Після оплати педагогиня підтвердить платіж. Абонемент сам не активується."],
     ],
   },
   privacy: {
@@ -556,14 +556,36 @@ function findPriceItem(packageId) {
   return [...(catalog.singles || []), ...(catalog.packages || [])].find((row) => row.id === packageId) || null;
 }
 
+function openExternal(url) {
+  try {
+    if (tg?.openLink) {
+      tg.openLink(url, { try_instant_view: false });
+      return;
+    }
+  } catch {
+    /* preview */
+  }
+  window.open(url, "_blank", "noopener");
+}
+
 function startPurchase(packageId) {
   const item = findPriceItem(packageId);
   if (!item) return;
+  const amount = item.paymentAmount ?? item.amount;
+  const purpose = item.paymentPurpose || `Оплата: ${item.title}`;
+  const canPay = Boolean(item.paymentUrl);
   openSheet(`
     <h2 id="sheet-title">${item.title}</h2>
-    <p class="purchase-sheet__price">${formatUah(item.amount)}</p>
-    <p class="body">Онлайн-оплата з’явиться скоро. Зараз оплата в студії перед практикою.</p>
-    <button class="btn" id="sheet-close" type="button">Зрозуміло</button>`);
+    <p class="purchase-sheet__price">${formatUah(amount)}</p>
+    <p class="purchase-sheet__purpose">${purpose}</p>
+    <p class="body">${
+      canPay
+        ? "Це банківський переказ на повну суму пакета. Після оплати педагогиня підтвердить платіж. Абонемент сам не активується."
+        : "Реквізити для переказу ще не підключені. Поки що можна оплатити в студії перед практикою."
+    }</p>
+    ${canPay ? `<button class="btn" id="sheet-pay" type="button">Сплатити ${formatUah(amount)}</button>` : ""}
+    <button class="btn btn--ghost" id="sheet-close" type="button">Закрити</button>`);
+  document.getElementById("sheet-pay")?.addEventListener("click", () => openExternal(item.paymentUrl));
   document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
 }
 

@@ -1,5 +1,6 @@
 import { DateTime } from "luxon";
 import { buildAppPriceCatalog } from "./crm-app-prices.js";
+import { attachPackagePayments, readPaymentRecipient } from "./crm-nbu-payment.js";
 
 const KYIV = "Europe/Kyiv";
 
@@ -255,7 +256,7 @@ export function demoSubscription() {
   };
 }
 
-export function demoPayment() {
+export function demoPayment(env = process.env) {
   const priceRows = [
     { price_kind: "single", visits_count: 1, amount_uah: 550, lesson_types: { slug: "training" } },
     { price_kind: "single", visits_count: 1, amount_uah: 650, lesson_types: { slug: "contemporary" } },
@@ -276,8 +277,8 @@ export function demoPayment() {
   return {
     ok: true,
     demo: true,
-    stub: true,
-    ...buildAppPriceCatalog(priceRows, directions),
+    stub: false,
+    ...attachPackagePayments(buildAppPriceCatalog(priceRows, directions), readPaymentRecipient(env)),
   };
 }
 
@@ -293,7 +294,7 @@ export function demoSettings() {
   };
 }
 
-export function handleDemoApi(req, now = new Date()) {
+export function handleDemoApi(req, now = new Date(), env = process.env) {
   const path = String(req.originalUrl || req.url || req.path || "")
     .split("?")[0]
     .replace(/\/$/, "") || "/";
@@ -321,7 +322,7 @@ export function handleDemoApi(req, now = new Date()) {
     return payload;
   }
   if (path === "/api/app/subscription") return demoSubscription();
-  if (path === "/api/app/payment") return demoPayment();
+  if (path === "/api/app/payment") return demoPayment(env);
   if (path === "/api/app/settings") return demoSettings();
   if (path === "/api/app/register" || path === "/api/app/book" || path === "/api/app/cancel") {
     return { ok: true, demo: true };

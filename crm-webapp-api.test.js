@@ -216,8 +216,11 @@ describe("CRM Mini App static path", () => {
     assert.match(css, /\.price-pack__buycol \{[^}]*width:\s*max-content/s);
     assert.match(css, /\.price-buy::before/);
     assert.match(css, /\.price-best-tag/);
-    assert.match(js, /Онлайн-оплата з’явиться скоро\. Зараз оплата в студії перед практикою\./);
-    assert.match(js, /Зрозуміло/);
+    assert.match(js, /банківський переказ на повну суму/);
+    assert.match(js, /openLink/);
+    assert.doesNotMatch(js, /Онлайн-оплата з’явиться скоро/);
+    assert.match(js, /Закрити/);
+    assert.match(js, /Сплатити/);
     assert.doesNotMatch(js, /Економія/);
     assert.doesNotMatch(js, /data-go="payment"/);
     assert.match(js, /Складність \$\{/);
@@ -567,7 +570,8 @@ describe("CRM Mini App registration and student data", () => {
         assert.equal(pay.json.packages.find((row) => row.id === "abon4")?.perPractice, 500);
         assert.equal(pay.json.packages.find((row) => row.id === "abon12")?.discountPct, 27);
         assert.equal(pay.json.singles.find((row) => row.id === "single")?.amount, 550);
-        assert.match(pay.json.note, /студії/);
+        assert.match(pay.json.note, /повну суму/);
+        assert.equal(pay.json.paymentConfigured, false);
 
         const home = await api(base, "/api/app/home", { initData: initDataFor(olena) });
         assert.equal(home.status, 200);

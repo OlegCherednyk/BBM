@@ -11,6 +11,7 @@ import {
   remainingForSubscription,
 } from "./crm-booking.js";
 import { buildAppPriceCatalog } from "./crm-app-prices.js";
+import { attachPackagePayments, readPaymentRecipient } from "./crm-nbu-payment.js";
 import { listUpcomingSessions } from "./crm-sessions.js";
 import { readCrmFlag } from "./crm-settings.js";
 import {
@@ -155,7 +156,7 @@ export function createCrmWebApp({
     res.set("Cache-Control", "no-store");
     const demoRequested = truthyQuery(req.query.demo);
     if (demoRequested && isCrmAppDemoAllowed(env)) {
-      const payload = handleDemoApi(req, now());
+      const payload = handleDemoApi(req, now(), env);
       const status = payload.ok === false ? 404 : 200;
       return res.status(status).json(payload);
     }
@@ -484,8 +485,8 @@ export function createCrmWebApp({
       }));
       res.json({
         ok: true,
-        stub: true,
-        ...buildAppPriceCatalog(priceRows, typesRes.data || []),
+        stub: false,
+        ...attachPackagePayments(buildAppPriceCatalog(priceRows, typesRes.data || []), readPaymentRecipient(env)),
       });
     } catch (error) {
       res.status(500).json({ ok: false, reason: "server", error: error.message });

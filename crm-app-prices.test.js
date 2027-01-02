@@ -36,6 +36,6 @@ describe("buildAppPriceCatalog", () => {
     assert.equal(catalog.packages.find((row) => row.id === "abon4").included, "");
     assert.deepEqual(catalog.directions, ["Тренаж", "Сучасний танець"]);
     assert.match(catalog.terms.join(" "), /28/);
-    assert.match(catalog.note, /студії/);
+    assert.match(catalog.note, /повну суму/);
   });
 });

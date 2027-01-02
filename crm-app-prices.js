@@ -78,7 +78,7 @@ export function buildAppPriceCatalog(priceRows, directions = []) {
       "Студія і онлайн",
     ],
     contemporaryNote: "Сучасний танець разово має окрему ціну. В абонементі списує один візит.",
-    note: "Оплата поки що в студії.",
+    note: "Оплата — банківський переказ на повну суму пакета. Після оплати педагогиня підтвердить платіж.",
     validityDays: validity,
   };
 }
