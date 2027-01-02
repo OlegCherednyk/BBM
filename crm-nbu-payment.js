@@ -1,7 +1,28 @@
 const NBU_QR_PREFIX = "https://bank.gov.ua/qr/";
 
+const BANKS = [
+  { id: "monobank", name: "monobank", androidPackage: "com.ftband.mono", iosScheme: "mono" },
+  { id: "privat24", name: "Privat24", androidPackage: "ua.privatbank.ap24", iosScheme: "privat24" },
+  { id: "sense", name: "Sense Bank", androidPackage: "ua.alfabank.mobile.android", iosScheme: "alfabank" },
+  { id: "pumb", name: "PUMB", androidPackage: "com.fuib.android.spot.online", iosScheme: "pumb-online.app" },
+  { id: "abank", name: "A-Bank", androidPackage: "ua.com.abank", iosScheme: "abank24" },
+  { id: "izibank", name: "izibank", androidPackage: "ua.izibank.app", iosScheme: "izibank" },
+  { id: "otp", name: "OTP Bank", androidPackage: "ua.otpbank.android", iosScheme: "otpbank" },
+  { id: "ukrgasbank", name: "Ukrgasbank", androidPackage: "com.ugb.app", iosScheme: "ugb" },
+  { id: "vostok", name: "Банк Восток", androidPackage: "com.vostok.bv", iosScheme: "vostok" },
+  { id: "globus", name: "Глобус Банк", androidPackage: "com.t18.bone.personal.globus", iosScheme: "globus" },
+  { id: "creditdnepr", name: "Кредит Дніпро", androidPackage: "com.creditdnepr.mb", iosScheme: "creditdnepr" },
+  { id: "raiffeisen", name: "Райффайзен", androidPackage: "ua.raiffeisen.myraif", iosScheme: "myraif" },
+  { id: "oschadbank", name: "Ощадбанк", androidPackage: "ua.oschadbank.online24", iosScheme: "oschadbank" },
+  { id: "ukrsibbank", name: "Укрсиббанк", androidPackage: "com.ukrsibbank.uso.android", iosScheme: "com.ukrsibbank.ukrsibonline.new" },
+];
+
 export function paymentPurpose(item) {
   return `Оплата: ${String(item?.title || "").trim()}`.slice(0, 140);
+}
+
+export function paymentBanks() {
+  return BANKS.map(({ id, name }) => ({ id, name }));
 }
 
 export function readPaymentRecipient(env = process.env) {
@@ -53,6 +74,13 @@ export function buildNbuPaymentUrl({ recipient, iban, taxId, amount, purpose }) 
   return `${NBU_QR_PREFIX}${Buffer.from(payload, "utf8").toString("base64url")}`;
 }
 
+export function nbuPaymentToken(paymentUrl) {
+  const raw = String(paymentUrl || "");
+  if (!raw.startsWith(NBU_QR_PREFIX)) return null;
+  const token = raw.slice(NBU_QR_PREFIX.length).trim();
+  return token || null;
+}
+
 export function decodeNbuPaymentUrl(url) {
   const raw = String(url || "");
   if (!raw.startsWith(NBU_QR_PREFIX)) return null;
@@ -69,6 +97,26 @@ export function decodeNbuPaymentUrl(url) {
     taxId: lines[8],
     purpose: lines[11],
   };
+}
+
+export function buildBankPaymentUrl({ platform, bankId, paymentUrl }) {
+  const token = nbuPaymentToken(paymentUrl);
+  const bank = BANKS.find((row) => row.id === bankId);
+  if (!token || !bank) return null;
+  const encoded = encodeURIComponent(token);
+  if (platform === "android") {
+    return `intent://bank.gov.ua/qr/${encoded}#Intent;scheme=https;package=${bank.androidPackage};end`;
+  }
+  if (platform === "ios") {
+    return `${bank.iosScheme}://bank.gov.ua/qr/${encoded}`;
+  }
+  return null;
+}
+
+export function decodeBankPaymentUrl(url) {
+  const match = /bank\.gov\.ua\/qr\/([^?#]+)/.exec(String(url || ""));
+  if (!match) return null;
+  return decodeNbuPaymentUrl(`${NBU_QR_PREFIX}${decodeURIComponent(match[1])}`);
 }
 
 export function attachPackagePayments(catalog, recipient) {
@@ -88,6 +136,18 @@ export function attachPackagePayments(catalog, recipient) {
       paymentAmount: row.amount,
       paymentPurpose: purpose,
       paymentUrl,
+      paymentQrUrl: paymentUrl,
+      paymentRecipient: recipient?.recipient || null,
+      paymentIban: recipient?.iban || null,
+      paymentTaxId: recipient?.taxId || null,
+      paymentBanks: paymentUrl
+        ? BANKS.map((bank) => ({
+            id: bank.id,
+            name: bank.name,
+            iosUrl: buildBankPaymentUrl({ platform: "ios", bankId: bank.id, paymentUrl }),
+            androidUrl: buildBankPaymentUrl({ platform: "android", bankId: bank.id, paymentUrl }),
+          }))
+        : [],
     };
   };
   return {

@@ -422,6 +422,8 @@ h2, h3 { margin: 0; font-weight: 650; }
   display: grid;
   gap: 12px;
   border-radius: 20px 20px 0 0;
+  max-height: min(92vh, 844px);
+  overflow: auto;
 }
 .stack { display: grid; gap: 8px; }
 .chip {
@@ -594,6 +596,63 @@ input[type="text"], input[type="tel"] {
   font-weight: 700;
 }
 .purchase-sheet__purpose { margin: 0; color: var(--muted); font-size: 14px; }
+.payment-lead { margin: 0; color: var(--muted); font-size: 14px; }
+.payment-banks { display: grid; gap: 8px; }
+.payment-banks__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.payment-bank {
+  min-height: 44px;
+  border: 1px solid var(--brown);
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--brown);
+  font: inherit;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  padding: 8px;
+}
+.payment-qr {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.payment-qr svg {
+  width: 196px;
+  height: 196px;
+  background: var(--white);
+}
+.payment-qr figcaption { color: var(--muted); font-size: 13px; text-align: center; }
+.payment-details { display: grid; gap: 8px; }
+.payment-copy {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--hairline);
+  background: var(--white);
+  padding: 8px 10px;
+}
+.payment-copy span { display: block; color: var(--muted); font-size: 12px; }
+.payment-copy strong { display: block; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.payment-copy__btn {
+  min-height: 44px;
+  border: 1px solid var(--brown);
+  border-radius: 4px;
+  background: var(--brown);
+  color: var(--cream);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 0 10px;
+}
 .price-terms { gap: 6px; color: var(--text); font-size: 14px; }
 .price-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .price-chips span {

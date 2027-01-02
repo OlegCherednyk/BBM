@@ -1,3 +1,5 @@
+import qrcode from "./qrcode.js";
+
 const tg = window.Telegram?.WebApp;
 function inTelegram() {
   const webApp = window.Telegram?.WebApp;
@@ -556,16 +558,48 @@ function findPriceItem(packageId) {
   return [...(catalog.singles || []), ...(catalog.packages || [])].find((row) => row.id === packageId) || null;
 }
 
-function openExternal(url) {
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function paymentPlatform() {
+  const platform = String(tg?.platform || "").toLowerCase();
+  if (platform === "ios") return "ios";
+  if (platform.startsWith("android")) return "android";
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent || "")) return "ios";
+  if (/Android/i.test(navigator.userAgent || "")) return "android";
+  return "web";
+}
+
+function paymentQrSvg(url) {
+  const qr = qrcode(0, "M");
+  qr.addData(url);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+
+function paymentCopyRow(label, value, key) {
+  return `<div class="payment-copy">
+    <div>
+      <span>${escapeHtml(label)}</span>
+      <strong>${escapeHtml(value)}</strong>
+    </div>
+    <button type="button" class="payment-copy__btn" data-copy="${escapeHtml(value)}" data-copy-key="${key}">Скопіювати</button>
+  </div>`;
+}
+
+async function copyPaymentValue(button) {
+  const value = button.getAttribute("data-copy") || "";
   try {
-    if (tg?.openLink) {
-      tg.openLink(url, { try_instant_view: false });
-      return;
-    }
+    await navigator.clipboard.writeText(value);
+    button.textContent = "Скопійовано";
   } catch {
-    /* preview */
+    button.textContent = "Не вдалося";
   }
-  window.open(url, "_blank", "noopener");
 }
 
 function startPurchase(packageId) {
@@ -573,19 +607,51 @@ function startPurchase(packageId) {
   if (!item) return;
   const amount = item.paymentAmount ?? item.amount;
   const purpose = item.paymentPurpose || `Оплата: ${item.title}`;
-  const canPay = Boolean(item.paymentUrl);
+  const canPay = Boolean(item.paymentUrl && item.paymentIban);
+  const platform = paymentPlatform();
+  const banks = (item.paymentBanks || [])
+    .map((bank) => {
+      const href = platform === "android" ? bank.androidUrl : platform === "ios" ? bank.iosUrl : "";
+      if (href) {
+        return `<a class="payment-bank" href="${escapeHtml(href)}">${escapeHtml(bank.name)}</a>`;
+      }
+      return `<button type="button" class="payment-bank" data-bank-fallback="${escapeHtml(bank.name)}">${escapeHtml(bank.name)}</button>`;
+    })
+    .join("");
   openSheet(`
-    <h2 id="sheet-title">${item.title}</h2>
+    <h2 id="sheet-title">${escapeHtml(item.title)}</h2>
     <p class="purchase-sheet__price">${formatUah(amount)}</p>
-    <p class="purchase-sheet__purpose">${purpose}</p>
+    <p class="purchase-sheet__purpose">${escapeHtml(purpose)}</p>
     <p class="body">${
       canPay
         ? "Це банківський переказ на повну суму пакета. Після оплати педагогиня підтвердить платіж. Абонемент сам не активується."
         : "Реквізити для переказу ще не підключені. Поки що можна оплатити в студії перед практикою."
     }</p>
-    ${canPay ? `<button class="btn" id="sheet-pay" type="button">Сплатити ${formatUah(amount)}</button>` : ""}
+    ${
+      canPay
+        ? `<section class="payment-banks" aria-label="Банки">
+            <p class="payment-lead">Оберіть банк, щоб відкрити переказ із уже заповненими реквізитами.</p>
+            <div class="payment-banks__grid">${banks}</div>
+          </section>
+          <figure class="payment-qr" id="payment-qr">${paymentQrSvg(item.paymentQrUrl || item.paymentUrl)}<figcaption>QR можна відсканувати з іншого телефона.</figcaption></figure>
+          <section class="payment-details" aria-label="Реквізити">
+            ${paymentCopyRow("Отримувач", item.paymentRecipient, "recipient")}
+            ${paymentCopyRow("IBAN", item.paymentIban, "iban")}
+            ${paymentCopyRow("ЄДРПОУ / РНОКПП", item.paymentTaxId, "tax")}
+            ${paymentCopyRow("Сума", String(amount), "amount")}
+            ${paymentCopyRow("Призначення", purpose, "purpose")}
+          </section>`
+        : ""
+    }
     <button class="btn btn--ghost" id="sheet-close" type="button">Закрити</button>`);
-  document.getElementById("sheet-pay")?.addEventListener("click", () => openExternal(item.paymentUrl));
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", () => copyPaymentValue(button));
+  });
+  document.querySelectorAll("[data-bank-fallback]").forEach((button) => {
+    button.addEventListener("click", () => {
+      document.querySelector(".payment-details")?.scrollIntoView({ block: "nearest" });
+    });
+  });
   document.getElementById("sheet-close")?.addEventListener("click", closeSheet);
 }
 

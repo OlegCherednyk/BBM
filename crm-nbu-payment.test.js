@@ -3,8 +3,11 @@ import { describe, it } from "node:test";
 import { buildAppPriceCatalog } from "./crm-app-prices.js";
 import {
   attachPackagePayments,
+  buildBankPaymentUrl,
   buildNbuPaymentUrl,
+  decodeBankPaymentUrl,
   decodeNbuPaymentUrl,
+  paymentBanks,
   paymentPurpose,
   readPaymentRecipient,
 } from "./crm-nbu-payment.js";
@@ -75,6 +78,42 @@ describe("NBU payment links", () => {
         PAYMENT_TAX_ID: recipient.taxId,
       }),
       recipient,
+    );
+  });
+
+  it("builds bank app links that carry the same full amount and purpose", () => {
+    const catalog = attachPackagePayments(buildAppPriceCatalog(rows, []), recipient);
+    const items = [...catalog.singles, ...catalog.packages];
+    const banks = paymentBanks();
+    assert.ok(banks.some((bank) => bank.id === "monobank" && bank.name === "monobank"));
+    assert.ok(banks.some((bank) => bank.id === "privat24" && bank.name === "Privat24"));
+    assert.ok(banks.some((bank) => bank.id === "sense" && bank.name === "Sense Bank"));
+    for (const item of items) {
+      assert.equal(item.paymentRecipient, recipient.recipient);
+      assert.equal(item.paymentIban, recipient.iban);
+      assert.equal(item.paymentTaxId, recipient.taxId);
+      assert.equal(item.paymentQrUrl, item.paymentUrl);
+      assert.equal(item.paymentBanks.length, banks.length);
+      for (const bank of item.paymentBanks) {
+        for (const platform of ["ios", "android"]) {
+          const decoded = decodeBankPaymentUrl(bank[`${platform}Url`]);
+          assert.equal(decoded.amount, item.amount);
+          assert.equal(decoded.purpose, paymentPurpose(item));
+          assert.equal(decoded.iban, recipient.iban);
+          if (item.perPractice != null) assert.notEqual(decoded.amount, item.perPractice);
+        }
+      }
+    }
+    const four = items.find((row) => row.id === "abon4");
+    const mono = four.paymentBanks.find((bank) => bank.id === "monobank");
+    assert.match(mono.iosUrl, /^mono:\/\/bank\.gov\.ua\/qr\//);
+    assert.match(mono.androidUrl, /package=com\.ftband\.mono/);
+    assert.equal(decodeBankPaymentUrl(mono.iosUrl).amount, 2000);
+    assert.equal(
+      decodeBankPaymentUrl(
+        buildBankPaymentUrl({ platform: "ios", bankId: "privat24", paymentUrl: four.paymentUrl }),
+      ).purpose,
+      "Оплата: 4 практики",
     );
   });
 });
